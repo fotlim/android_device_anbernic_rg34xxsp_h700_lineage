@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""sd171: xml.etree.ElementTree checks for the two new audio config files."""
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+AUDIO = ROOT / "patches" / "audio-hal"
+POLICY = AUDIO / "audio_policy_configuration.xml"
+EFFECTS = AUDIO / "audio_effects.xml"
+
+
+def main():
+    raw = POLICY.read_text(encoding="utf-8")
+    assert "xi:include" not in raw, "policy must be self-contained: no xi:include"
+
+    root = ET.fromstring(raw)
+    assert root.tag == "audioPolicyConfiguration"
+    assert root.attrib.get("version") == "1.0"
+    mods = root.findall("./modules/module")
+    assert len(mods) == 1 and mods[0].attrib.get("name") == "primary"
+    assert mods[0].attrib.get("halVersion") == "3.0"
+    assert mods[0].findtext("defaultOutputDevice") == "Speaker"
+    assert [x.text for x in mods[0].findall("./attachedDevices/item")] == ["Speaker"]
+    mp = mods[0].find("./mixPorts/mixPort")
+    assert mp is not None and mp.attrib.get("role") == "source"
+    assert "AUDIO_OUTPUT_FLAG_PRIMARY" in mp.attrib.get("flags", "")
+    assert mp.find("profile").attrib.get("samplingRates") == "48000"
+    assert mp.find("profile").attrib.get("channelMasks") == "AUDIO_CHANNEL_OUT_STEREO"
+    assert mp.find("profile").attrib.get("format") == "AUDIO_FORMAT_PCM_16_BIT"
+    dp = mods[0].find("./devicePorts/devicePort")
+    assert dp is not None and dp.attrib.get("tagName") == "Speaker"
+    assert dp.attrib.get("type") == "AUDIO_DEVICE_OUT_SPEAKER" and dp.attrib.get("role") == "sink"
+    rt = mods[0].find("./routes/route")
+    assert rt is not None and rt.attrib.get("sink") == "Speaker"
+    assert rt.attrib.get("sources") == "primary output"
+
+    e = ET.fromstring(EFFECTS.read_text(encoding="utf-8"))
+    assert e.tag.rsplit("}", 1)[-1] == "audio_effects_conf"
+    assert e.attrib.get("version") == "2.0"
+    kids = list(e)
+    assert len(kids) == 2 and kids[0].tag.rsplit("}", 1)[-1] == "libraries" and len(kids[0]) == 0
+    assert kids[1].tag.rsplit("}", 1)[-1] == "effects" and len(kids[1]) == 0
+
+    print("OK: audio_policy_configuration.xml self-contained (1 primary module, Speaker 48k/16bit/stereo); "
+          "audio_effects.xml is a valid empty config")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

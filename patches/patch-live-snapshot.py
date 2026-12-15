@@ -77,7 +77,7 @@ if ! mount -t vfat -o rw /dev/block/mmcblk0p1 $CARD 2>>$LOG; then
     exit 0
 fi
 mkdir -p $CARD/DEBUG 2>>$LOG
-for f in fix.log probe.log public.libraries.txt snapshot.log adb-bringup.log skip-suw.log input-devices.txt storage-diag.txt dumpsys-input.txt joymouse.log; do
+for f in fix.log probe.log public.libraries.txt snapshot.log adb-bringup.log skip-suw.log input-devices.txt storage-diag.txt dumpsys-input.txt joymouse.log audio-route.log; do
     [ -f /metadata/dsh/$f ] && cp /metadata/dsh/$f $CARD/DEBUG/live-$f 2>>$LOG
 done
 # sd131: the media ANR's full thread stack is the missing evidence for the FUSE
@@ -365,7 +365,7 @@ timeout 12 dumpsys power > $CARD/DEBUG/live-power-late.txt 2>&1
   echo "===== window policy wakefulness ====="
   timeout 12 dumpsys window policy 2>/dev/null | grep -E 'mAwake|mScreenOn|mSystemBooted|mShowingBootMessages|mKeyguardDrawComplete|mWindowManagerDrawComplete'
 } > $CARD/DEBUG/live-bootwin-late.txt 2>&1
-# sd165-sd170: one-shot diagnostic: tinymix speaker route init + Android audio survey (PM tests skipped, sd170).
+# sd165-sd171: one-shot diagnostic: tinymix speaker route init + Android audio survey (PM tests skipped).
 # Writes straight to DEBUG/diag-audio-pm.log (card is mounted rw here).
 {
   echo "===== diag-audio-pm $(date) ====="
@@ -409,13 +409,23 @@ timeout 12 dumpsys power > $CARD/DEBUG/live-power-late.txt 2>&1
   setmix "Headphone Jack" 0
   echo "--- tinymix after set (audio lines) ---"
   timeout 20 tinymix -D 0 2>&1 | grep -iE 'DAC|Line Out|Speaker|Headphone' | head -80
-  echo "===== ANDROID AUDIO SURVEY (sd168) ====="
-  echo "--- ls -la /vendor/lib64/hw/audio* /vendor/etc/*audio* ---"
-  ls -la /vendor/lib64/hw/audio* /vendor/etc/*audio* 2>&1
+  echo "===== ANDROID AUDIO SURVEY (sd171) ====="
+  echo "--- ls -la audio modules / configs ---"
+  ls -la /vendor/lib64/hw/audio* /vendor/lib/hw/audio* /vendor/etc/*audio* 2>&1
+  echo "--- cat audio_policy_configuration.xml (head -60) ---"
+  head -60 /vendor/etc/audio_policy_configuration.xml 2>&1
+  echo "--- cat audio_effects.xml ---"
+  cat /vendor/etc/audio_effects.xml 2>&1
   echo "--- service list | grep -i audio ---"
   service list 2>&1 | grep -i audio
-  echo "--- dumpsys media.audio_flinger | head -40 ---"
-  timeout 20 dumpsys media.audio_flinger 2>&1 | head -40
+  echo "--- ps -A | grep -i audio ---"
+  ps -A 2>&1 | grep -i audio
+  echo "--- dumpsys media.audio_flinger | head -50 ---"
+  timeout 20 dumpsys media.audio_flinger 2>&1 | head -50
+  echo "--- dumpsys media.audio_policy | head -80 ---"
+  timeout 20 dumpsys media.audio_policy 2>&1 | head -80
+  echo "--- logcat -d | grep -iE AudioFlinger|audio_hw|IDevicesFactory | tail -40 ---"
+  logcat -d 2>/dev/null | grep -iE "AudioFlinger|audio_hw|IDevicesFactory" | tail -40
   echo "===== WEBVIEW plat_support state ====="
   ls -l /system/lib64/libwebviewchromium_plat_support.so 2>&1
   ls -l /system/etc/permissions/android.software.webview.xml 2>&1
