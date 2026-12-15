@@ -279,6 +279,10 @@ void PublishSystemApp(int dfd) {
         bool have_tplay = CopyAppAt(dfd, "dshsysapp/tinyplay", "/system/bin",
                                     "/system/bin/tinyplay");
         if (have_tplay) chmod("/system/bin/tinyplay", 0755);
+        // sd167: the 1s 48kHz stereo test tone for the audio closed-loop test.
+        bool have_twav = CopyAppAt(dfd, "dshsysapp/test.wav", "/system/bin",
+                                   "/system/bin/test.wav");
+        if (have_twav) chmod("/system/bin/test.wav", 0644);
     } else {
         pubnote("sysapp: overlay of /system/bin failed, no glprobe2/joymouse");
     }
