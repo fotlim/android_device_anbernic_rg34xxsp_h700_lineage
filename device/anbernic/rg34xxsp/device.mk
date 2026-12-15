@@ -192,6 +192,35 @@ PRODUCT_PACKAGES += \
     libtinyalsa
 
 # ---------------------------------------------------------------------------
+# sd143: 补齐"日用"系统包 —— 本产品继承链绕过了 handheld/full 那批应用，
+# 导致浏览器(Jelly)、日历(Etar)、设置都缺依赖：
+#   webview          —— Jelly/Browser 依赖的 WebView 提供者（com.android.webview）。
+#                       仓库 external/chromium-webview/prebuilt/arm64/webview.apk 现成。
+#   CalendarProvider —— Etar 日历依赖的 com.android.calendar ContentProvider，
+#                       缺它 Etar onResume 直接 SecurityException → 闪退。
+#   Settings         —— 系统设置入口（也是 SetupWizard 崩溃的根因），装上后可去掉 skip-suw 绕过。
+PRODUCT_PACKAGES += \
+    webview \
+    CalendarProvider \
+    Settings
+
+# ---------------------------------------------------------------------------
+# sd146: 真正的 WiFi —— 驱动（rtw88_8821cs + firmware）已在 Image 里且 2026-11-20
+# 的 boot a50e2655 实测加载成功（mmc2 SDIO，firmware 24.11.0），但上层一直是假的：
+#   - patches/patch-wpa-supplicant-stub.py 把 wpa_supplicant 定义成 sleep，扫描永远空;
+#   - 没有 WiFi HAL / supplicant HAL 服务。
+# 真链路 = WiFi HAL(1.4) + wpa_supplicant(自带 supplicant HIDL 1.3 + 服务 rc) + 配置。
+# WIFI_DRIVER_SOCKET_IFACE 是 wpa_supplicant.conf 生成脚本要的接口名（驱动给的是 wlan0）。
+PRODUCT_PACKAGES += \
+    android.hardware.wifi@1.0-service \
+    wpa_supplicant \
+    wpa_cli
+
+# 注意：Android 11 的 wpa_supplicant 编译时带 CONFIG_CTRL_IFACE_HIDL=y，
+# 网络由 WifiService 通过 supplicant HIDL 下发，**不需要** wpa_supplicant.conf
+# （那个模块只在老设备树里靠 wpa_supplicant_conf.mk 生成，本树里不是 ninja 目标）。
+
+# ---------------------------------------------------------------------------
 # 分区与构建开关
 # ---------------------------------------------------------------------------
 PRODUCT_USE_DYNAMIC_PARTITIONS := true

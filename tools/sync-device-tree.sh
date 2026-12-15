@@ -28,6 +28,7 @@ if [ -L "$DST" ]; then
 fi
 
 echo "==> rsync $SRC -> $DST"
+mkdir -p "$(dirname "$DST")"   # fresh repo sync has no device/anbernic parent
 rsync -a --delete --exclude '.git' "$SRC" "$DST"
 
 # Prove the interesting lines actually arrived.

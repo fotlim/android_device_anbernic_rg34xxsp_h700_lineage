@@ -30,6 +30,7 @@
 - **进展（sd128）**：已试最便宜的"UAPI 对齐"——给 Mesa 20.3.4 的 `drm-uapi/panfrost_drm.h` 补上内核 7.1.2 要的 `jm_ctx_handle`/`pad`（40→48 字节）。**实测无效**（`js fault` 151→489），说明不是结构错位，而是 **Mesa 20.3.4 为 G31 生成的作业数据本身非法**（Mesa 太老）。真修需**升级 Mesa**。
 - **有利条件**：本机 `/root/avium/external/mesa3d` 是 **Mesa 25.3.0-devel**（G31/panfrost 成熟），可作移植源；外网/apt 亦可取新版。但 20→25 跨度大（libdrm/soong/NIR 联动），需多轮、有编译风险。
 - **工作量**：大（多轮，可能涉及重编 Mesa / 内核）。
+- **进展（sd142 / boot 17c1eacd，✅ 基本解决）**：mesa 23.3.6 先消除 `js fault`；再修 **minigbm dumb buffer 的 32bpp 宽度对齐到 16px（pitch 64B 对齐）**，满足 panfrost 的 `format_minimum_alignment=64`，消除了 `RenderEngine failed to create EGLImage (RGBA)` / `panfrost: rejecting image`。**计算器可正常显示、权限/错误弹窗可见**（HWUI 渲染通了）。详见 GPU-PORT-NOTES.md。
 
 
 ### P0-2 模拟外置存储 /storage/emulated 挂不上（MediaProvider FUSE ANR）—— ✅ 已修复（sd133）
@@ -66,11 +67,13 @@
 - **影响**：改设置、管应用、权限、显示/声音/网络设置都没入口；也是 SetupWizard 崩溃的直接原因（现靠 skip-suw 绕）。
 - **思路**：把 Settings 纳入构建（Settings/SettingsLib 依赖），叠进 system_ext。装好后可去掉 skip-suw 的绕过。
 - **工作量**：中（编译 + 依赖 + privapp 权限）。
+- **进展（sd143）**：`Settings` 已加入 `PRODUCT_PACKAGES` 并编入 `system_ext/priv-app`，随整卡镜像一起出（见 BUILD-NOTES-sd143.md），待刷机验证。
 
 ### P2-2 浏览器 / WebView 闪退
 - **影响**：不能上网浏览。
 - **思路**：Jelly(Browser) 依赖 WebView，WebView 又是硬件加速渲染——随 P0-1(GPU) 一起多半能好；另确认 WebView 包是否被裁掉。
 - **工作量**：跟随 GPU；小（若只是缺 WebView）。
+- **进展（sd143）**：确系缺 WebView；`webview` 与 `CalendarProvider` 已加入 `PRODUCT_PACKAGES` 并编入镜像（product/app + system/priv-app），浏览器闪退/日历崩应随之修复，待刷机验证。
 
 ### P2-3 性能（1 GiB RAM + 软件渲染偏慢）
 - **影响**：卡顿、切换慢。
@@ -87,6 +90,7 @@
 - **P3-4 USB-Host**（U盘/外接手柄）：musb 主机口，接 USB 存储/输入设备。中。
 - **P3-5 蓝牙**：RTL8821CS BT（与 WiFi 同芯片）。中。
 - **P3-6 震动马达**（PWM2 rumble）：映射到 Android Vibrator。小。
+- **P3-7 摇杆模拟鼠标（无触摸屏关键交互）**：`dsh-joymouse`（uinput）左摇杆=指针、A/B=左键、X=右键、Y=中键；**3 秒不动自动隐藏、按下左摇杆(L3)唤醒**。✅ 已实现并真机验证（sd145）。用于点击权限弹窗/系统 UI。
 
 ---
 
@@ -99,3 +103,15 @@
 5. 其余打磨按需。
 
 > 注：P0-1(GPU) 一旦解决，会**连带**修好浏览器闪退、截图、以及让一切 App 从"CPU 软件渲染"升级到硬件加速（性能大跃升），所以它是投入产出比最高的"硬骨头"，只是技术最难。
+
+---
+
+## 已知 / 接受项（2026-11-20）
+- **"There's an internal problem with your device" 开机弹窗** = Linux **7.1.2** 内核在 Android 11 的
+  框架 compatibility matrix 里**没有 kernel 条目**（matrix 只登记到 5.4 等 LTS），`VintfObject.verifyWithoutAvb()`
+  判 INCOMPATIBLE → `Build.isBuildConsistent()=false`。**无害、每次开机一次、可用鼠标点 OK 消掉**。
+  要彻底消需给框架 matrix 加 7.1.2 kernel 条目并重建 system+super（~40-60min），**暂接受**。
+  （宿主 `checkvintf` 已确认 HAL 兼容性本身是 COMPATIBLE，仅内核条目这一条不满足。）
+- **日历 Etar 崩溃循环** = `CalendarProvider.apk` 虽在镜像里，但 PKMS 没注册其 `com.android.calendar`
+  provider → Etar onResume 抛 SecurityException 循环。非核心 App；如需可 `pm disable-user org.lineageos.etar`
+  止损，或后续查 provider 注册（可能需 sharedUserId/permission 配置）。

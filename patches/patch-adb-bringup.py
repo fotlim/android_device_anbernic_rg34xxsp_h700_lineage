@@ -60,8 +60,10 @@ else
     echo "adb-bringup: could not mount boot partition for adbkey.pub" >> $LOG
 fi
 settings put global adb_enabled 1 >> $LOG 2>&1
-setprop persist.sys.usb.config adb >> $LOG 2>&1
-setprop sys.usb.config adb >> $LOG 2>&1
+# sd162: this script is the TCP-5555 path only; USB configfs gadget is built by
+# patch-skip-suw.py's own block. Do NOT touch sys.usb.config here: setting it
+# before ffs.ready makes init.usb.configfs.rc bind UDC early and fail -22
+# (docs/USB-ADB-NOTES.md sec.3).
 setprop service.adb.tcp.port 5555 >> $LOG 2>&1
 setprop ctl.start adbd >> $LOG 2>&1
 sleep 3

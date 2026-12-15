@@ -243,6 +243,11 @@ BOARD_HOSTAPD_DRIVER := NL80211
 BOARD_WLAN_DEVICE := rtw88_8821cs
 WIFI_DRIVER_FW_PATH_PARAM := "/sys/module/rtw88_sdio/parameters/fwp"
 WIFI_DRIVER_MODULE_NAME := rtw88_8821cs
+# sd146: wpa_supplicant 的 Android.mk 只在下面这个开关为 true 时才安装它自己的
+# service rc（/vendor/etc/init/android.hardware.wifi.supplicant-service.rc）。
+# 没有这个 rc，WifiService 的 ctl.start("wpa_supplicant") 找不到服务 →
+# supplicant 起不来 → 扫描永远为空 → WiFi 自动关闭。必须显式打开。
+WIFI_HIDL_UNIFIED_SUPPLICANT_SERVICE_RC_ENTRY := true
 
 # ---------------------------------------------------------------------------
 # SELinux

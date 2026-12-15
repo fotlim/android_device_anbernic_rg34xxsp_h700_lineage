@@ -77,9 +77,13 @@ if ! mount -t vfat -o rw /dev/block/mmcblk0p1 $CARD 2>>$LOG; then
     exit 0
 fi
 mkdir -p $CARD/DEBUG 2>>$LOG
-for f in fix.log probe.log public.libraries.txt snapshot.log adb-bringup.log skip-suw.log input-devices.txt; do
+for f in fix.log probe.log public.libraries.txt snapshot.log adb-bringup.log skip-suw.log input-devices.txt storage-diag.txt dumpsys-input.txt joymouse.log; do
     [ -f /metadata/dsh/$f ] && cp /metadata/dsh/$f $CARD/DEBUG/live-$f 2>>$LOG
 done
+# sd131: the media ANR's full thread stack is the missing evidence for the FUSE
+# startSession timeout. Copy the newest /data/anr/* (root, /data mounted by now).
+ANR=$(ls -t /data/anr/anr_* 2>/dev/null | head -1)
+[ -n "$ANR" ] && cp "$ANR" $CARD/DEBUG/live-anr.txt 2>>$LOG
 # The first stage writes this one at the metadata root, not under dsh/ (boot
 # 04213c6b is missing it precisely because the old line looked in dsh/).
 [ -f /metadata/first-stage-publish.txt ] && cp /metadata/first-stage-publish.txt $CARD/DEBUG/live-first-stage-publish.txt 2>>$LOG

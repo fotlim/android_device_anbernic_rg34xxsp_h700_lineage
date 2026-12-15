@@ -30,10 +30,10 @@ for p in patch-mount-data-rc.py patch-framework-logs-rc.py \
          patch-vendor-graphics.py patch-selinux-contexts.py \
          patch-devprobe.py patch-service-rc.py patch-composer-rc.py \
          patch-disable-rescue.py patch-hwc-drm-device.py patch-wifi-stub-rc.py \
-         patch-wifi-feature.py patch-wpa-supplicant-stub.py \
+         patch-wifi-feature.py patch-wifi-supplicant-rc.py \
          patch-system-app-overlay.py patch-mesa-publish.py \
          patch-skip-bootanim.py patch-privapp-log.py \
-         patch-live-snapshot.py patch-skip-suw.py patch-joymouse.py; do
+         patch-live-snapshot.py patch-skip-suw.py patch-adb-bringup.py patch-joymouse.py patch-joyconfig.py patch-hwc-tune.py patch-settings-overlay.py; do
 	if [ -f "$HERE/$p" ]; then
 		python3 "$HERE/$p" || { echo "$p: FAILED"; exit 1; }
 	fi
@@ -46,6 +46,10 @@ else
 	git apply "$HERE/minigbm/minigbm-graphics.patch"
 	echo "external/minigbm: applied"
 fi
+# sd163: the git patch only names sun4i.c; the source file must be copied too
+# (the build fails with "module source path external/minigbm/sun4i.c does not exist").
+cp -f "$HERE/minigbm/sun4i.c" "$TREE/external/minigbm/sun4i.c"
+echo "external/minigbm: sun4i.c copied"
 
 # sd102: drm_hwcomposer must take DRM master (see patches/patch-drm-master.py).
 cd "$TREE"

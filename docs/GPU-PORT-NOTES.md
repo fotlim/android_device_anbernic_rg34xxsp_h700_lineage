@@ -62,3 +62,19 @@ B. **换一个仍带 Android.bp(soong)、能编在 Android 11 上的中间版本
 2. **`RenderEngine: failed to create EGLImage ... fmt=1(RGBA) usage=0x933` + `Failed to bind framebuffer → Aborting GPU composition`**：SF 用 GPU 合成某些 RGBA 层时，mesa23 从 minigbm gralloc 建 EGLImage 失败（device 合成会兜底，但会掉帧/screencap 坏）。属 gralloc↔mesa23 的 EGLImage 导入格式问题，可后续调 minigbm format/usage。
 3. 之后可把桌面/Quickstep 恢复**硬件加速**提速（现在仍 CPU 渲染），并修 screencap（走 GPU 失败）。
 
+## ✅ sd142（boot 17c1eacd）：EGLImage/RGBA stride 对齐修复 —— GPU 合成打通
+- 现象（旧 boot）：`RenderEngine: failed to create EGLImage ... size=553x351 fmt=1(RGBA)` +
+  `MESA: panfrost: rejecting image due to unsupported offset or stride alignment`
+  + `Failed to bind framebuffer! Aborting GPU composition`。
+- 根因：panfrost（arch≥7，G31）导入带显式 stride 的 dma-buf 时，要求 row_stride/offset 对齐到
+  `format_minimum_alignment()`（RGB=**64B**；见 mesa `src/panfrost/lib/pan_layout.c`）。
+  我们 minigbm 的 dumb buffer pitch 只按 2 对齐（`drm_sun4i_gem_dumb_create`），宽度非 16 倍数即被拒。
+- 修复：`patches/minigbm/sun4i.c` 新增 `sun4i_bo_create` 包装——32bpp 宽度对齐 16px（pitch→64B 对齐）、
+  16bpp 对齐 32px，`bo->meta.width` 仍保持请求宽度；重编 `gralloc.minigbm` / `mapper@4.0-impl.minigbm` /
+  `allocator@4.0-service.minigbm` 覆盖 vendor-overlay。
+- 验证（17c1eacd，sd142）：`panfrost: rejecting image`=0、`failed to create EGLImage`=0、
+  `Failed to bind framebuffer`=0、原生 SIGSEGV=0；**计算器正常显示、权限/错误弹窗可见**
+  （533/553 这类奇数宽层 ALIGN→64 对齐命中）。**GPU 合成 / EGLImage 打通 = P0-1 总闸基本解决。**
+- 仍存（非 GPU）：`org.lineageos.etar`（日历）因缺 `com.android.calendar` provider 崩溃（黑屏）；
+  浏览器因缺 WebView 打不开 —— 均属"缺包/应用层"，另列。
+

@@ -1,0 +1,14 @@
+// sd151: settings app for dsh-joymouse (see patches/joyconfig/ and
+// patches/joymouse/joymouse.c). A normal platform-signed app; it edits
+// /data/misc/dsh/joymouse.conf (0666, created by the daemon) and the daemon
+// hot-reloads it within a second.
+android_app {
+    name: "DshJoyConfig",
+    manifest: "AndroidManifest.xml",
+    srcs: ["src/**/*.java"],
+    sdk_version: "current",
+    certificate: "platform",
+    optimize: {
+        enabled: false,
+    },
+}
