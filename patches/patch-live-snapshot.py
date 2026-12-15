@@ -365,7 +365,7 @@ timeout 12 dumpsys power > $CARD/DEBUG/live-power-late.txt 2>&1
   echo "===== window policy wakefulness ====="
   timeout 12 dumpsys window policy 2>/dev/null | grep -E 'mAwake|mScreenOn|mSystemBooted|mShowingBootMessages|mKeyguardDrawComplete|mWindowManagerDrawComplete'
 } > $CARD/DEBUG/live-bootwin-late.txt 2>&1
-# sd165-sd169: one-shot diagnostic: tinymix speaker route init + Android audio survey, then s2idle PM test.
+# sd165-sd170: one-shot diagnostic: tinymix speaker route init + Android audio survey (PM tests skipped, sd170).
 # Writes straight to DEBUG/diag-audio-pm.log (card is mounted rw here).
 {
   echo "===== diag-audio-pm $(date) ====="
@@ -421,61 +421,10 @@ timeout 12 dumpsys power > $CARD/DEBUG/live-power-late.txt 2>&1
   ls -l /system/etc/permissions/android.software.webview.xml 2>&1
   cat /system/etc/permissions/android.software.webview.xml 2>&1
   logcat -d -v brief 2>/dev/null | grep -iE 'webview|plat_support' | tail -80
-  echo "===== PM: /sys/power/state ====="
-  cat /sys/power/state 2>&1
-  echo "===== PM: /sys/power/wake_lock ====="
-  cat /sys/power/wake_lock 2>&1
-  echo "===== dmesg suspend/freeze lines ====="
-  dmesg 2>/dev/null | grep -iE 'PM: suspend|refusing to freeze|Freezing user space' | tail -80
-  echo "===== PM: mem_sleep (before tests) ====="
-  cat /sys/power/mem_sleep 2>&1
-  echo "===== PM: keep screen always on (sd169) ====="
+  echo "===== PM: SKIPPED (sd170: focus WebView/audio; keep screen always on) ====="
   settings put system screen_off_timeout 2147483647 2>&1
+  echo "screen_off_timeout=$(settings get system screen_off_timeout 2>&1)"
   sync
-
-  echo "===== PM PHASE 1: pm_test devices + freeze (sd169) ====="
-  if [ -e /sys/power/pm_test ]; then echo "pm_test exists: yes"; else echo "pm_test exists: no"; fi
-  echo 1 > /sys/power/pm_debug_messages 2>&1
-  echo "pm_debug_messages rc=$? value=$(cat /sys/power/pm_debug_messages 2>/dev/null)"
-  if [ -e /sys/power/pm_test ]; then
-    echo "--- before: pm_test=[$(cat /sys/power/pm_test 2>&1)] state=[$(cat /sys/power/state 2>&1)] ---"
-    echo devices > /sys/power/pm_test 2>&1
-    echo "pm_test set rc=$? -> $(cat /sys/power/pm_test 2>&1)"
-    T0=$(date +%s)
-    echo freeze > /sys/power/state 2>&1
-    echo "echo freeze rc=$?"
-    T1=$(date +%s)
-    echo "elapsed=$((T1-T0))s (5s auto-return = driver OK)"
-    echo "--- dmesg tail -40 after pm_test ---"
-    dmesg 2>/dev/null | tail -40
-    echo none > /sys/power/pm_test 2>&1
-    echo "pm_test restored: $(cat /sys/power/pm_test 2>&1)"
-  else
-    echo "no /sys/power/pm_test: phase 1 skipped"
-  fi
-  sync
-
-  echo "===== PM PHASE 2: RTC wakealarm + s2idle mem (sd169) ====="
-  ls -l /sys/class/rtc/rtc0/wakealarm 2>&1
-  if [ -e /sys/class/rtc/rtc0/wakealarm ]; then
-    echo "wakealarm before: $(cat /sys/class/rtc/rtc0/wakealarm 2>&1) now=$(date +%s)"
-    echo 0 > /sys/class/rtc/rtc0/wakealarm 2>&1
-    echo +10 > /sys/class/rtc/rtc0/wakealarm 2>&1
-    echo "set +10 wakealarm rc=$? value=$(cat /sys/class/rtc/rtc0/wakealarm 2>&1)"
-    echo s2idle > /sys/power/mem_sleep 2>&1
-    echo "mem_sleep: $(cat /sys/power/mem_sleep 2>&1)"
-    sync
-    T2=$(date +%s)
-    echo mem > /sys/power/state 2>&1
-    echo "echo mem rc=$?"
-    T3=$(date +%s)
-    echo "elapsed=$((T3-T2))s now=$(date +%s) $(date) (10s auto-wake = RTC wake works)"
-    echo "--- dmesg tail -40 after RTC wake ---"
-    dmesg 2>/dev/null | tail -40
-  else
-    echo "no /sys/class/rtc/rtc0/wakealarm: phase 2 skipped"
-  fi
-  echo "===== PM TEST DONE (survived both phases) ====="
   echo "===== end diag-audio-pm ====="
 } > $CARD/DEBUG/diag-audio-pm.log 2>&1
 sync
