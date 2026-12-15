@@ -365,7 +365,7 @@ timeout 12 dumpsys power > $CARD/DEBUG/live-power-late.txt 2>&1
   echo "===== window policy wakefulness ====="
   timeout 12 dumpsys window policy 2>/dev/null | grep -E 'mAwake|mScreenOn|mSystemBooted|mShowingBootMessages|mKeyguardDrawComplete|mWindowManagerDrawComplete'
 } > $CARD/DEBUG/live-bootwin-late.txt 2>&1
-# sd165: one-shot diagnostic: audio devices/controls + suspend/freeze evidence.
+# sd165/sd166: one-shot diagnostic: audio devices/controls + suspend/freeze evidence.
 # Writes straight to DEBUG/diag-audio-pm.log (card is mounted rw here).
 {
   echo "===== diag-audio-pm $(date) ====="
@@ -377,11 +377,9 @@ timeout 12 dumpsys power > $CARD/DEBUG/live-power-late.txt 2>&1
   cat /proc/asound/pcm 2>&1
   echo "===== tinyalsa tools ====="
   command -v tinymix tinyplay tinypcminfo 2>&1
-  ls -l /system/bin/tinymix /system/bin/tinyplay /vendor/bin/tinymix /vendor/bin/tinyplay 2>&1
-  if command -v tinymix >/dev/null 2>&1; then
-    echo "===== tinymix -D 0 ====="
-    timeout 20 tinymix -D 0 2>&1
-  fi
+  ls -l /system/bin/tinymix /system/bin/tinyplay 2>&1
+  echo "===== tinymix -D 0 (before) ====="
+  timeout 20 tinymix -D 0 2>&1
   echo "===== regulators (cldo1/cldo4 focus) ====="
   for r in /sys/class/regulator/regulator.*; do
     echo "$r name=$(cat $r/name 2>/dev/null) state=$(cat $r/state 2>/dev/null) microvolts=$(cat $r/microvolts 2>/dev/null) enabled=$(cat $r/enabled 2>/dev/null)"
@@ -399,6 +397,41 @@ timeout 12 dumpsys power > $CARD/DEBUG/live-power-late.txt 2>&1
   done
   echo "===== dmesg audio lines ====="
   dmesg 2>/dev/null | grep -iE 'sunxi|ahub|codec|snd' | tail -80
+  echo "===== AUDIO CLOSED-LOOP TEST (sd166) ====="
+  setmix() { echo "--- tinymix $* ---"; timeout 10 tinymix -D 0 "$@" 2>&1; echo "rc=$?"; }
+  setmix "DAC Enable" 1
+  setmix "DAC Playback Switch" 1 1
+  setmix "DAC Reversed Playback Switch" 0 0
+  setmix "DAC Playback Volume" 63
+  setmix "Line Out Playback Switch" 1 1
+  setmix "Line Out Playback Volume" 31
+  setmix "Line Out Source Playback Route" "Stereo"
+  setmix "Speaker Switch" 1
+  setmix "Speaker" 1
+  echo "--- tinymix after set (audio lines) ---"
+  timeout 20 tinymix -D 0 2>&1 | grep -iE 'DAC|Line Out|Speaker|Enable' | head -80
+  W=/tmp/test.wav
+  printf 'RIFF\\044\\167\\001\\000WAVEfmt \\020\\000\\000\\000\\001\\000\\001\\000\\200\\273\\000\\000\\000\\167\\001\\000\\002\\000\\020\\000data\\000\\167\\001\\000' > $W
+  dd if=/dev/zero bs=96000 count=1 2>/dev/null >> $W
+  ls -l $W
+  echo "wav bytes=$(wc -c < $W 2>/dev/null)"
+  audio_amp_state() {
+    echo "reg14 name=$(cat /sys/class/regulator/regulator.14/name 2>/dev/null) state=$(cat /sys/class/regulator/regulator.14/state 2>/dev/null) microvolts=$(cat /sys/class/regulator/regulator.14/microvolts 2>/dev/null)"
+    grep -E 'gpio-261|gpio-259' /sys/kernel/debug/gpio 2>/dev/null
+  }
+  echo "--- before playback ---"; audio_amp_state
+  timeout 25 tinyplay /tmp/test.wav -D 0 -d 0 > /tmp/tinyplay.out 2>&1 &
+  TP=$!
+  sleep 1
+  echo "--- during playback (t+1s) ---"; audio_amp_state
+  wait $TP; echo "tinyplay rc=$?"
+  cat /tmp/tinyplay.out 2>&1
+  echo "--- just after playback ---"; audio_amp_state
+  echo "===== WEBVIEW plat_support state ====="
+  ls -l /system/lib64/libwebviewchromium_plat_support.so 2>&1
+  ls -l /system/etc/permissions/android.software.webview.xml 2>&1
+  cat /system/etc/permissions/android.software.webview.xml 2>&1
+  logcat -d -v brief 2>/dev/null | grep -iE 'webview|plat_support' | tail -80
   echo "===== PM: /sys/power/state ====="
   cat /sys/power/state 2>&1
   echo "===== PM: /sys/power/wake_lock ====="
@@ -415,6 +448,34 @@ timeout 12 dumpsys power > $CARD/DEBUG/live-power-late.txt 2>&1
       fi
     done
   done
+  echo "===== PM LOOP (sd166): screen_off_timeout=15000, 45s sampling -> /metadata/dsh/pm-loop.tmp ====="
+  settings put system screen_off_timeout 15000 2>&1
+  : > /metadata/dsh/pm-loop.tmp
+  pi=0
+  while [ $pi -lt 23 ]; do
+    echo "----- pm-loop t=$((pi*2))s $(date) -----" >> /metadata/dsh/pm-loop.tmp
+    echo "[wakeup_sources]" >> /metadata/dsh/pm-loop.tmp
+    head -80 /sys/kernel/debug/wakeup_sources >> /metadata/dsh/pm-loop.tmp 2>&1
+    echo "[dmesg]" >> /metadata/dsh/pm-loop.tmp
+    dmesg 2>/dev/null | grep -iE 'PM: suspend|refusing to freeze|Freezing user space' | tail -30 >> /metadata/dsh/pm-loop.tmp
+    echo "[D-state]" >> /metadata/dsh/pm-loop.tmp
+    for p in /proc/[0-9]*; do
+      for t in $p/task/[0-9]*; do
+        st=$(sed -n 's/^State:[[:space:]]*//p' $t/status 2>/dev/null | cut -c1)
+        if [ "$st" = "D" ]; then
+          echo "--- tid=$(basename $t) comm=$(cat $t/comm 2>/dev/null)" >> /metadata/dsh/pm-loop.tmp
+          cat $t/stack >> /metadata/dsh/pm-loop.tmp 2>&1
+        fi
+      done
+    done
+    pi=$((pi+1))
+    sleep 2
+  done
+  settings put system screen_off_timeout 2147483647 2>&1
+  sleep 2
+  echo "===== PM LOOP CONTENT (cat /metadata/dsh/pm-loop.tmp) ====="
+  cat /metadata/dsh/pm-loop.tmp 2>&1
+  echo "pm-loop bytes=$(wc -c < /metadata/dsh/pm-loop.tmp 2>/dev/null)"
   echo "===== end diag-audio-pm ====="
 } > $CARD/DEBUG/diag-audio-pm.log 2>&1
 sync

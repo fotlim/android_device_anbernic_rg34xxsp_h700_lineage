@@ -148,11 +148,11 @@ def main():
 
     repaired = text[:start] + HEADER + c_literal(FIX_SH) + text[end:]
 
-    webview = '    "libwebviewchromium_plat_support.so\\n"\n'
-    if webview in repaired:
-        if repaired.count(webview) != 1:
-            sys.exit("webview line appears %d times" % repaired.count(webview))
-        repaired = repaired.replace(webview, "", 1)
+    # sd166: keep the libwebviewchromium_plat_support.so line.  sd45 dropped it
+    # because the build lacked the library (a missing public library is fatal);
+    # now we build libwebviewchromium_plat_support and publish it to
+    # /system/lib64 from the first stage, so the runtime loop above (which tests
+    # the file exists) will only keep the line once the library is really there.
 
     if repaired == text:
         print("already applied")

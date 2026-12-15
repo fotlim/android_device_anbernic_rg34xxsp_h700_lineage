@@ -272,8 +272,28 @@ void PublishSystemApp(int dfd) {
         bool have_drm = CopyAppAt(dfd, "dshsysapp/drmserver", "/system/bin",
                                   "/system/bin/drmserver");
         if (have_drm) chmod("/system/bin/drmserver", 0755);
+        // sd166: tinyalsa CLI for the audio bring-up (built from external/tinyalsa).
+        bool have_tmix = CopyAppAt(dfd, "dshsysapp/tinymix", "/system/bin",
+                                   "/system/bin/tinymix");
+        if (have_tmix) chmod("/system/bin/tinymix", 0755);
+        bool have_tplay = CopyAppAt(dfd, "dshsysapp/tinyplay", "/system/bin",
+                                    "/system/bin/tinyplay");
+        if (have_tplay) chmod("/system/bin/tinyplay", 0755);
     } else {
         pubnote("sysapp: overlay of /system/bin failed, no glprobe2/joymouse");
+    }
+    // sd166: libwebviewchromium_plat_support.so -- WebViewFactory loads it by
+    // name; without it the WebView provider throws UnsatisfiedLinkError (6ff8334b).
+    if (OverlayDir("/system/lib64", "/dev/syslib64_upper", "/dev/syslib64_work")) {
+        chmod("/system/lib64", 0755);
+        chmod("/dev/syslib64_upper", 0755);
+        chmod("/dev/syslib64_work", 0755);
+        bool have_plat = CopyAppAt(dfd, "dshsysapp/libwebviewchromium_plat_support.so",
+                                   "/system/lib64",
+                                   "/system/lib64/libwebviewchromium_plat_support.so");
+        if (have_plat) chmod("/system/lib64/libwebviewchromium_plat_support.so", 0644);
+    } else {
+        pubnote("sysapp: overlay of /system/lib64 failed");
     }
     // sd111: a directBootAware HOME.  Nothing else resolves as home while user 0
     // is still STATE_BOOTING (PackageManagerService.updateFlags() only matches

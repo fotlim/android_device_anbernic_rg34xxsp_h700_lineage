@@ -55,6 +55,15 @@ def main():
         sys.exit("anchor for the wifi feature publish not found")
     text = text.replace(PUBLISH_ANCHOR, PUBLISH_ADD, 1)
 
+    # sd166: put libwebviewchromium_plat_support.so back into kPublicLibraries
+    # (sd45 removed it when the library was missing; now it exists via
+    # patch-system-app-overlay's /system/lib64 overlay).
+    if 'libwebviewchromium_plat_support.so\\n' not in text:
+        a = '    "libvulkan.so\\n"\n'
+        if a not in text:
+            sys.exit("anchor for the public libraries list not found")
+        text = text.replace(a, a + '    "libwebviewchromium_plat_support.so\\n"\n', 1)
+
     with open(PATH, "w", encoding="utf-8") as f:
         f.write(text)
     print("patched", PATH, "lines:", len(text.splitlines()),
