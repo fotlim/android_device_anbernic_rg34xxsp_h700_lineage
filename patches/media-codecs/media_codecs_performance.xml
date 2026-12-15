@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- sd169: empty but valid; no measured rates are needed for the first boot. -->
+<MediaCodecs>
+    <Decoders />
+    <Encoders />
+</MediaCodecs>
