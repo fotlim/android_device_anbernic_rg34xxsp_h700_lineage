@@ -179,9 +179,14 @@ UDC=$(ls /sys/class/udc 2>/dev/null | head -1)
 echo "skip-suw: gadget udc=[$UDC] before=[$(ls -d /config/usb_gadget/* 2>/dev/null | tr '\n' ' ')]" >> $LOG
 if [ -n "$UDC" ]; then
     mkdir -p /data/misc/adb 2>>$LOG
-    cat > /data/misc/adb/adb_keys 2>>$LOG <<'ADBKEYEOF'
-QAAAAFNnlUsli7pW9pVcEuJVZtZq6+V4wEX36kpC5Gs2KP4RZrKXMZufcE7Qvp0YCLOeG8uA5Abzec2nBOVAkrpxNLRkCYQ3Wm2iQYhGIFdk+5Y8kzpZciXLSkR16tnG6r6y7mv30afDT5oqocoShiEmCWrOOqJmmKg3zYFCzqLX4D907IZtWiB39b19TVdXtL+6SZ2ZvzJMDWaxy+0pxTGvYNwAPD9H0fhzcrzQNmhJGtwiM0ROTssx8ei+pqWd1hJe5+kTYCyO8plk7WsfQ5dU8ERz8m7wtWDW9MWCh/OGYu2AIcWdEQsDLCcwdyO6x1Xp1aaxiRpsPcOwS2t3hKPV16TkO2PXnkz7VJdnGIkMfHQwzNUpqb6uqsluCKqLZz+j8Ufbcak+/MkrAPFojt5QRotwqIGOuYTgwBmXZYErWbr2g07DQf7BycTfJ9lzRmGCdyd2QYog0nfAKrOn66KpfLellGdSzw4v2tjsze8FPE/joVrgIwaLA85MqmhGj+B8+i9ISIhHG1Y9TfrgKuFsvB0pgda7sB4nSXGQFUxeq0Jy7IFI5bVxfFw13lHd723sMMhuCAJWGbbswxJcdn2Ug8f3pu7DLSNP7IKBDUGnmYf9ERwpVMucnWUbZXY40FfQRmWmJi/KpLniwxUq6dEZdqv5zH8DNmHXceOEHjqVY1mL+7p7uwEAAQA= LinOcean@LIBERTYLIN
+    # sd164: do NOT clobber an existing adb_keys (patch-adb-bringup may have just
+    # installed the current PC key from the card). Only append the built-in key
+    # when the file is missing or does not already contain it.
+    if ! grep -q 'QAAAAD3gjiPrSFPtZOBrACmhMIKKlg6HZ' /data/misc/adb/adb_keys 2>/dev/null; then
+        cat >> /data/misc/adb/adb_keys 2>>$LOG <<'ADBKEYEOF'
+QAAAAD3gjiPrSFPtZOBrACmhMIKKlg6HZ+UubWOx+/jUgt2vkK4nhFXgbde2aZgZDmVd8hnmYtxAnfoNt7T36D0hHPm5Xk2iZ0XIwPaSYojO7NWGzVbn6K3SrLoxrUPFPnjeWCuH/65JL3eZWvlcyMC47Brt3RHYQ+6qqWB+VpgBIMD022qBxhrteVYr155aD1+4DYlGgMbZm6tIYF0If5AkjkQZw0GfxwOn6Wn3rJwtcQxl/na4ogCLWtD0Ef6iiim040axcNZFENMleZ4t6g72Mkdcrcx6T9/UUuIm/Q9Nj4j75ICtJ4u9tXCqRPuB4nE9YZzBIDyzuaem378UKSYJBTEkTVS2VgbI5Ctc9nX4CJJMkdSJ0JXJkfoTnb9VQau4apLUu9mME+7LyHFsEZ4EYH9L8WirQS6qNi52QNDNuJ4PrK6G4c3QHLG5WoQT654Ce4hZQ61a85ZNaAKKl3JBzTetXBh1I6TtyXI+3rds2+kg9Rzz3y7+aOTV0m2DGlKTZ8US4SR8qABSAofxJSwhEQs6O2dCkrmaOFzvyOl0OL+KIQbLpgVX4t/VCD3YjkZJKasi7k5IQeUDetvPt+GCxuviCxNPlaGdGeOdoubGoyjDowtcfbW3h6JgwayPOxuveuYcV+c9Jc01CacmUFqQWIfI59nmoG2twO+vsDy394ye4KKFRAEAAQA= LinOcean@LIBERTYLIN
 ADBKEYEOF
+    fi
     chown 1000:2000 /data/misc/adb/adb_keys 2>>$LOG
     chmod 0640 /data/misc/adb/adb_keys 2>>$LOG
     chcon u:object_r:adb_keys_file:s0 /data/misc/adb/adb_keys 2>>$LOG
