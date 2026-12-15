@@ -30,7 +30,7 @@ for p in patch-mount-data-rc.py patch-framework-logs-rc.py \
          patch-vendor-graphics.py patch-selinux-contexts.py \
          patch-devprobe.py patch-service-rc.py patch-composer-rc.py \
          patch-disable-rescue.py patch-hwc-drm-device.py patch-wifi-stub-rc.py \
-         patch-wifi-feature.py patch-wifi-supplicant-rc.py \
+         patch-wifi-feature.py patch-webview-feature.py patch-wifi-supplicant-rc.py \
          patch-system-app-overlay.py patch-mesa-publish.py \
          patch-skip-bootanim.py patch-privapp-log.py \
          patch-live-snapshot.py patch-skip-suw.py patch-adb-bringup.py patch-joymouse.py patch-joyconfig.py patch-hwc-tune.py patch-settings-overlay.py; do

@@ -365,6 +365,60 @@ timeout 12 dumpsys power > $CARD/DEBUG/live-power-late.txt 2>&1
   echo "===== window policy wakefulness ====="
   timeout 12 dumpsys window policy 2>/dev/null | grep -E 'mAwake|mScreenOn|mSystemBooted|mShowingBootMessages|mKeyguardDrawComplete|mWindowManagerDrawComplete'
 } > $CARD/DEBUG/live-bootwin-late.txt 2>&1
+# sd165: one-shot diagnostic: audio devices/controls + suspend/freeze evidence.
+# Writes straight to DEBUG/diag-audio-pm.log (card is mounted rw here).
+{
+  echo "===== diag-audio-pm $(date) ====="
+  echo "===== AUDIO: /dev/snd ====="
+  ls -l /dev/snd 2>&1
+  echo "===== /proc/asound/cards ====="
+  cat /proc/asound/cards 2>&1
+  echo "===== /proc/asound/pcm ====="
+  cat /proc/asound/pcm 2>&1
+  echo "===== tinyalsa tools ====="
+  command -v tinymix tinyplay tinypcminfo 2>&1
+  ls -l /system/bin/tinymix /system/bin/tinyplay /vendor/bin/tinymix /vendor/bin/tinyplay 2>&1
+  if command -v tinymix >/dev/null 2>&1; then
+    echo "===== tinymix -D 0 ====="
+    timeout 20 tinymix -D 0 2>&1
+  fi
+  echo "===== regulators (cldo1/cldo4 focus) ====="
+  for r in /sys/class/regulator/regulator.*; do
+    echo "$r name=$(cat $r/name 2>/dev/null) state=$(cat $r/state 2>/dev/null) microvolts=$(cat $r/microvolts 2>/dev/null) enabled=$(cat $r/enabled 2>/dev/null)"
+  done
+  echo "===== /sys/kernel/debug/gpio ====="
+  mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
+  cat /sys/kernel/debug/gpio 2>&1
+  echo "===== pinctrl (PI5 amp / PI3 headphone) ====="
+  ls -la /sys/kernel/debug/sunxi_pinctrl /sys/kernel/debug/pinctrl 2>&1
+  for f in /sys/kernel/debug/sunxi_pinctrl/*; do
+    [ -f "$f" ] && { echo "--- $f"; grep -iE 'pi5|pi3|headphone|amp' "$f" 2>&1; }
+  done
+  for f in /sys/kernel/debug/pinctrl/*/pinmux-pins; do
+    [ -f "$f" ] && { echo "--- $f"; grep -iE 'pi5|pi3' "$f" 2>&1; }
+  done
+  echo "===== dmesg audio lines ====="
+  dmesg 2>/dev/null | grep -iE 'sunxi|ahub|codec|snd' | tail -80
+  echo "===== PM: /sys/power/state ====="
+  cat /sys/power/state 2>&1
+  echo "===== PM: /sys/power/wake_lock ====="
+  cat /sys/power/wake_lock 2>&1
+  echo "===== dmesg suspend/freeze lines ====="
+  dmesg 2>/dev/null | grep -iE 'PM: suspend|refusing to freeze|Freezing user space' | tail -80
+  echo "===== D-state processes/threads (comm + stack) ====="
+  for p in /proc/[0-9]*; do
+    for t in $p/task/[0-9]*; do
+      st=$(sed -n 's/^State:[[:space:]]*//p' $t/status 2>/dev/null | cut -c1)
+      if [ "$st" = "D" ]; then
+        echo "--- tid=$(basename $t) comm=$(cat $t/comm 2>/dev/null)"
+        cat $t/stack 2>&1
+      fi
+    done
+  done
+  echo "===== end diag-audio-pm ====="
+} > $CARD/DEBUG/diag-audio-pm.log 2>&1
+sync
+echo "snapshot: diag-audio-pm $(wc -c < $CARD/DEBUG/diag-audio-pm.log 2>/dev/null) bytes" >> $LOG
 sync
 echo "snapshot: wrote $(ls $CARD/DEBUG/live-* 2>/dev/null | wc -l) files" >> $LOG
 umount $CARD 2>>$LOG
