@@ -92,17 +92,91 @@ ANR=$(ls -t /data/anr/anr_* 2>/dev/null | head -1)
 # rewritten one (no 'onrestart restart zygote'), and the preload list must have
 # dropped its android.renderscript lines or zygote will die again.
 cp /system/etc/seccomp_policy/mediacodec.policy $CARD/DEBUG/live-mediacodec.policy 2>>$LOG
+cp /system/etc/seccomp_policy/mediaextractor.policy $CARD/DEBUG/live-mediaextractor.policy 2>>$LOG
 cp /system/etc/init/netd.rc $CARD/DEBUG/live-netd.rc 2>>$LOG
 {
     echo "preloaded-classes: $(wc -l < /system/etc/preloaded-classes) lines, $(grep -c android.renderscript /system/etc/preloaded-classes) renderscript lines"
     echo "netd.rc onrestart-restart-zygote: $(grep -c onrestart /system/etc/init/netd.rc) lines"
     echo "mediacodec.policy: $(wc -l < /system/etc/seccomp_policy/mediacodec.policy) lines, $(grep -c @include /system/etc/seccomp_policy/mediacodec.policy) includes"
+    echo "mediaextractor.policy: $(wc -l < /system/etc/seccomp_policy/mediaextractor.policy) lines, $(grep -c '^memfd_create:' /system/etc/seccomp_policy/mediaextractor.policy) memfd_create"
     echo "systemserver-classpath rc files: $(grep -l SYSTEMSERVERCLASSPATH /vendor/etc/init/*.rc 2>/dev/null | wc -l)"
     echo "memtrack stub module: $(ls /vendor/lib64/hw/memtrack.default.so 2>/dev/null | wc -l)"
     echo "memtrack service rc: $(grep -c 'IMemtrack default' /vendor/etc/init/android.hardware.memtrack@1.0-service.rc 2>/dev/null)"
     echo "prop.default memfd: $(grep -c sys.use_memfd /system/etc/prop.default 2>/dev/null)"
     echo "services odex shadowed: $(grep -c 'stale preopt' /system/framework/oat/arm64/services.odex 2>/dev/null)"
 } > $CARD/DEBUG/live-preload.txt 2>>$LOG
+# sd165-sd172: one-shot diagnostic: tinymix speaker route init + Android audio survey (moved early sd172).
+# Writes straight to DEBUG/diag-audio-pm.log (card is mounted rw here).
+{
+  echo "===== diag-audio-pm $(date) ====="
+  echo "===== AUDIO: /dev/snd ====="
+  ls -l /dev/snd 2>&1
+  echo "===== /proc/asound/cards ====="
+  cat /proc/asound/cards 2>&1
+  echo "===== /proc/asound/pcm ====="
+  cat /proc/asound/pcm 2>&1
+  echo "===== tinyalsa tools ====="
+  command -v tinymix tinypcminfo 2>&1
+  ls -l /system/bin/tinymix 2>&1
+  echo "===== tinymix -D 0 (before) ====="
+  timeout 20 tinymix -D 0 2>&1
+  echo "===== regulators (cldo1/cldo4 focus) ====="
+  for r in /sys/class/regulator/regulator.*; do
+    echo "$r name=$(cat $r/name 2>/dev/null) state=$(cat $r/state 2>/dev/null) microvolts=$(cat $r/microvolts 2>/dev/null) enabled=$(cat $r/enabled 2>/dev/null)"
+  done
+  echo "===== /sys/kernel/debug/gpio ====="
+  mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
+  cat /sys/kernel/debug/gpio 2>&1
+  echo "===== pinctrl (PI5 amp / PI3 headphone) ====="
+  ls -la /sys/kernel/debug/sunxi_pinctrl /sys/kernel/debug/pinctrl 2>&1
+  for f in /sys/kernel/debug/sunxi_pinctrl/*; do
+    [ -f "$f" ] && { echo "--- $f"; grep -iE 'pi5|pi3|headphone|amp' "$f" 2>&1; }
+  done
+  for f in /sys/kernel/debug/pinctrl/*/pinmux-pins; do
+    [ -f "$f" ] && { echo "--- $f"; grep -iE 'pi5|pi3' "$f" 2>&1; }
+  done
+  echo "===== dmesg audio lines ====="
+  dmesg 2>/dev/null | grep -iE 'sunxi|ahub|codec|snd' | tail -80
+  echo "===== AUDIO ROUTE INIT (sd168): tinymix speaker routing ====="
+  setmix() { echo "--- tinymix $* ---"; timeout 10 tinymix -D 0 "$@" 2>&1; echo "rc=$?"; }
+  setmix "DAC Playback Switch" 1 1
+  setmix "DAC Reversed Playback Switch" 0 0
+  setmix "DAC Playback Volume" 63
+  setmix "Line Out Playback Switch" 1 1
+  setmix "Line Out Playback Volume" 31
+  setmix "Line Out Source Playback Route" "Stereo"
+  setmix "Speaker Switch" 1
+  setmix "Headphone Jack" 0
+  echo "--- tinymix after set (audio lines) ---"
+  timeout 20 tinymix -D 0 2>&1 | grep -iE 'DAC|Line Out|Speaker|Headphone' | head -80
+  echo "===== ANDROID AUDIO SURVEY (sd171) ====="
+  echo "--- ls -la audio modules / configs ---"
+  ls -la /vendor/lib64/hw/audio* /vendor/lib/hw/audio* /vendor/etc/*audio* 2>&1
+  echo "--- cat audio_policy_configuration.xml (head -60) ---"
+  head -60 /vendor/etc/audio_policy_configuration.xml 2>&1
+  echo "--- cat audio_effects.xml ---"
+  cat /vendor/etc/audio_effects.xml 2>&1
+  echo "--- service list | grep -i audio ---"
+  service list 2>&1 | grep -i audio
+  echo "--- ps -A | grep -i audio ---"
+  ps -A 2>&1 | grep -i audio
+  echo "--- dumpsys media.audio_flinger | head -50 ---"
+  timeout 20 dumpsys media.audio_flinger 2>&1 | head -50
+  echo "--- dumpsys media.audio_policy | head -80 ---"
+  timeout 20 dumpsys media.audio_policy 2>&1 | head -80
+  echo "--- logcat -d | grep -iE AudioFlinger|audio_hw|IDevicesFactory | tail -40 ---"
+  logcat -d 2>/dev/null | grep -iE "AudioFlinger|audio_hw|IDevicesFactory" | tail -40
+  echo "===== WEBVIEW plat_support state ====="
+  ls -l /system/lib64/libwebviewchromium_plat_support.so 2>&1
+  ls -l /system/etc/permissions/android.software.webview.xml 2>&1
+  cat /system/etc/permissions/android.software.webview.xml 2>&1
+  logcat -d -v brief 2>/dev/null | grep -iE 'webview|plat_support' | tail -80
+  echo "===== PM: SKIPPED (sd170: focus WebView/audio; keep screen always on) ====="
+  settings put system screen_off_timeout 2147483647 2>&1
+  echo "screen_off_timeout=$(settings get system screen_off_timeout 2>&1)"
+  sync
+  echo "===== end diag-audio-pm ====="
+} > $CARD/DEBUG/diag-audio-pm.log 2>&1
 # -d, and not /data/local/tmp/dsh-android.log: logcat's own ring holds THIS boot,
 # while that file has been stale since boot 702a1e18 (the service writing it was
 # replaced by a later patch). 1.5 MiB keeps a 64 MiB card safe.
@@ -365,78 +439,6 @@ timeout 12 dumpsys power > $CARD/DEBUG/live-power-late.txt 2>&1
   echo "===== window policy wakefulness ====="
   timeout 12 dumpsys window policy 2>/dev/null | grep -E 'mAwake|mScreenOn|mSystemBooted|mShowingBootMessages|mKeyguardDrawComplete|mWindowManagerDrawComplete'
 } > $CARD/DEBUG/live-bootwin-late.txt 2>&1
-# sd165-sd171: one-shot diagnostic: tinymix speaker route init + Android audio survey (PM tests skipped).
-# Writes straight to DEBUG/diag-audio-pm.log (card is mounted rw here).
-{
-  echo "===== diag-audio-pm $(date) ====="
-  echo "===== AUDIO: /dev/snd ====="
-  ls -l /dev/snd 2>&1
-  echo "===== /proc/asound/cards ====="
-  cat /proc/asound/cards 2>&1
-  echo "===== /proc/asound/pcm ====="
-  cat /proc/asound/pcm 2>&1
-  echo "===== tinyalsa tools ====="
-  command -v tinymix tinypcminfo 2>&1
-  ls -l /system/bin/tinymix 2>&1
-  echo "===== tinymix -D 0 (before) ====="
-  timeout 20 tinymix -D 0 2>&1
-  echo "===== regulators (cldo1/cldo4 focus) ====="
-  for r in /sys/class/regulator/regulator.*; do
-    echo "$r name=$(cat $r/name 2>/dev/null) state=$(cat $r/state 2>/dev/null) microvolts=$(cat $r/microvolts 2>/dev/null) enabled=$(cat $r/enabled 2>/dev/null)"
-  done
-  echo "===== /sys/kernel/debug/gpio ====="
-  mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
-  cat /sys/kernel/debug/gpio 2>&1
-  echo "===== pinctrl (PI5 amp / PI3 headphone) ====="
-  ls -la /sys/kernel/debug/sunxi_pinctrl /sys/kernel/debug/pinctrl 2>&1
-  for f in /sys/kernel/debug/sunxi_pinctrl/*; do
-    [ -f "$f" ] && { echo "--- $f"; grep -iE 'pi5|pi3|headphone|amp' "$f" 2>&1; }
-  done
-  for f in /sys/kernel/debug/pinctrl/*/pinmux-pins; do
-    [ -f "$f" ] && { echo "--- $f"; grep -iE 'pi5|pi3' "$f" 2>&1; }
-  done
-  echo "===== dmesg audio lines ====="
-  dmesg 2>/dev/null | grep -iE 'sunxi|ahub|codec|snd' | tail -80
-  echo "===== AUDIO ROUTE INIT (sd168): tinymix speaker routing ====="
-  setmix() { echo "--- tinymix $* ---"; timeout 10 tinymix -D 0 "$@" 2>&1; echo "rc=$?"; }
-  setmix "DAC Playback Switch" 1 1
-  setmix "DAC Reversed Playback Switch" 0 0
-  setmix "DAC Playback Volume" 63
-  setmix "Line Out Playback Switch" 1 1
-  setmix "Line Out Playback Volume" 31
-  setmix "Line Out Source Playback Route" "Stereo"
-  setmix "Speaker Switch" 1
-  setmix "Headphone Jack" 0
-  echo "--- tinymix after set (audio lines) ---"
-  timeout 20 tinymix -D 0 2>&1 | grep -iE 'DAC|Line Out|Speaker|Headphone' | head -80
-  echo "===== ANDROID AUDIO SURVEY (sd171) ====="
-  echo "--- ls -la audio modules / configs ---"
-  ls -la /vendor/lib64/hw/audio* /vendor/lib/hw/audio* /vendor/etc/*audio* 2>&1
-  echo "--- cat audio_policy_configuration.xml (head -60) ---"
-  head -60 /vendor/etc/audio_policy_configuration.xml 2>&1
-  echo "--- cat audio_effects.xml ---"
-  cat /vendor/etc/audio_effects.xml 2>&1
-  echo "--- service list | grep -i audio ---"
-  service list 2>&1 | grep -i audio
-  echo "--- ps -A | grep -i audio ---"
-  ps -A 2>&1 | grep -i audio
-  echo "--- dumpsys media.audio_flinger | head -50 ---"
-  timeout 20 dumpsys media.audio_flinger 2>&1 | head -50
-  echo "--- dumpsys media.audio_policy | head -80 ---"
-  timeout 20 dumpsys media.audio_policy 2>&1 | head -80
-  echo "--- logcat -d | grep -iE AudioFlinger|audio_hw|IDevicesFactory | tail -40 ---"
-  logcat -d 2>/dev/null | grep -iE "AudioFlinger|audio_hw|IDevicesFactory" | tail -40
-  echo "===== WEBVIEW plat_support state ====="
-  ls -l /system/lib64/libwebviewchromium_plat_support.so 2>&1
-  ls -l /system/etc/permissions/android.software.webview.xml 2>&1
-  cat /system/etc/permissions/android.software.webview.xml 2>&1
-  logcat -d -v brief 2>/dev/null | grep -iE 'webview|plat_support' | tail -80
-  echo "===== PM: SKIPPED (sd170: focus WebView/audio; keep screen always on) ====="
-  settings put system screen_off_timeout 2147483647 2>&1
-  echo "screen_off_timeout=$(settings get system screen_off_timeout 2>&1)"
-  sync
-  echo "===== end diag-audio-pm ====="
-} > $CARD/DEBUG/diag-audio-pm.log 2>&1
 sync
 echo "snapshot: diag-audio-pm $(wc -c < $CARD/DEBUG/diag-audio-pm.log 2>/dev/null) bytes" >> $LOG
 sync

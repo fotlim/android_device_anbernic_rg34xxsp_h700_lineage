@@ -46,7 +46,7 @@ CALL_ADD = CALL_ANCHOR + (
     '    PublishTextFile("/vendor/etc/audio_policy_configuration.xml", kAudioPolicyConfigXml, 0644);\n'
     '    PublishTextFile("/vendor/etc/audio_effects.xml", kAudioEffectsConfigXml, 0644);\n'
     '    PublishTextFile("/vendor/etc/init/90-dsh-audio-hal.rc", kAudioHalRc, 0644);\n'
-    '    PublishTextFile("/vendor/bin/dsh-audio-route.sh", kAudioRouteSh, 0755);\n'
+    '    PublishTextFile("/vendor/etc/dsh-audio-route.sh", kAudioRouteSh, 0755);\n'
 )
 
 PROP_ANCHOR = '    text += "debug.stagefright.ccodec=0\\n";\n'
@@ -154,7 +154,7 @@ def main():
               "    chmod 0666 /dev/snd/pcmC0D0p\n"
               "    chmod 0666 /dev/snd/seq\n"
               "    chmod 0666 /dev/snd/timer\n"
-              "    exec - root root -- /system/bin/sh /vendor/bin/dsh-audio-route.sh\n")
+              "    exec - root root -- /system/bin/sh /vendor/etc/dsh-audio-route.sh\n")
         route_sh = ("#!/system/bin/sh\n"
                     "# sd171: early speaker route init (same values as the snapshot diag block)\n"
                     "{\n"

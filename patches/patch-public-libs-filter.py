@@ -59,6 +59,14 @@ fix_policies() {
         grep -v '^@include' "$POL" > /dev/pol.in 2>>$LOG
         if [ -s /dev/pol.in ] && cp /dev/pol.in "$POL" 2>>$LOG; then
             chmod 0644 "$POL" 2>>$LOG      # umask is 077 for init services
+            # sd172: sys.use_memfd=true (sd67) makes libcutils' __has_memfd_support()
+            # call memfd_create on the first ashmem_create_region() use.  The
+            # mediaextractor policy has no memfd_create line, so MediaExtractor is
+            # killed by SIGSYS (logcat: "libminijail: blocked syscall: memfd_create")
+            # every time Settings' volume SeekBar starts its ringtone sample, which
+            # then ANRs com.android.settings.  Allow the syscall in every stripped
+            # policy (mediacodec.policy already listed it).
+            grep -q '^memfd_create:' "$POL" || echo 'memfd_create: 1' >> "$POL"
             echo "policy: $(basename "$POL") $(wc -l < "$POL") lines, includes left: $(grep -c '^@include' "$POL")" >> $LOG
         else
             echo "policy: $(basename "$POL") postponed (/system/etc is read-only here)" >> $LOG

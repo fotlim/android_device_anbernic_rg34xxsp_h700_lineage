@@ -35,6 +35,18 @@ def main():
     assert rt is not None and rt.attrib.get("sink") == "Speaker"
     assert rt.attrib.get("sources") == "primary output"
 
+    # sd172: the same file must carry the flattened legacy volume tables
+    # (parseLegacyVolumes() in EngineConfig.cpp reads <volume> from this file);
+    # without it AudioService's index range is 0 and the volume slider cannot move.
+    vols = root.findall("./volumes/volume")
+    refs = root.findall("./volumes/reference")
+    streams = {x.attrib.get("stream") for x in vols}
+    for need in ("AUDIO_STREAM_MUSIC", "AUDIO_STREAM_RING",
+                 "AUDIO_STREAM_ALARM", "AUDIO_STREAM_SYSTEM"):
+        assert need in streams, need
+    assert len(vols) == 70 and len(refs) == 15, (len(vols), len(refs))
+    assert "DEFAULT_MEDIA_VOLUME_CURVE" in {r.attrib.get("name") for r in refs}
+
     e = ET.fromstring(EFFECTS.read_text(encoding="utf-8"))
     assert e.tag.rsplit("}", 1)[-1] == "audio_effects_conf"
     assert e.attrib.get("version") == "2.0"
@@ -42,8 +54,8 @@ def main():
     assert len(kids) == 2 and kids[0].tag.rsplit("}", 1)[-1] == "libraries" and len(kids[0]) == 0
     assert kids[1].tag.rsplit("}", 1)[-1] == "effects" and len(kids[1]) == 0
 
-    print("OK: audio_policy_configuration.xml self-contained (1 primary module, Speaker 48k/16bit/stereo); "
-          "audio_effects.xml is a valid empty config")
+    print("OK: audio_policy_configuration.xml self-contained (1 primary module, Speaker 48k/16bit/stereo, "
+          "70 volume + 15 reference entries); audio_effects.xml is a valid empty config")
     return 0
 
 
