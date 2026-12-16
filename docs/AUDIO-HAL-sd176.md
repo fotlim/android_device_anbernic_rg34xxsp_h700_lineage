@@ -36,3 +36,17 @@
   （sd175 20,779,379 B `169a960a…`）。
 - G:\initrd.img 已写入（同 20,779,356 B / 同 sha256，Get-FileHash 一致），已 eject。
 - 二进制 strings：`/tmp/dsh-af` 0 处、`/metadata/dsh/dsh-af` 6 处（早/晚各 3）。
+
+## 上机验收（boot ba24ec10，sd176 卡）
+
+- `ran-ba24ec10.txt:46`：`stage 8: init.android xok=1 size=2213416` → 确实是 sd176。
+- **PASS** `diag-audio-pm.log:366` `Libraries loaded:` 完整 6 个：dynamics_processing、loudness_enhancer、downmix、visualizer、reverb、**bundle**（第 6 个在 417 行）；439 行 `XML effect configuration loaded successfully`；`dsh-af` 报错 0 条。
+- **PASS** `live-audio-late.txt:1` 的 `dumpsys media.audio_flinger (late)` 非空（到 82 行 audio_policy 为止，共 80 行输出）。
+- **PASS** live-logcat.txt / live-logcat-late.txt / live-logcat-after.txt / kmsg-ba24ec10.txt：
+  `AudioFlinger server died` 0、`signal 13` 0、`blocked syscall` 0、`Fatal signal`/`am_crash` 0。
+- **唯一卡点（未全绿）**：`live-audio-late.txt` 没有 `Frames written` 字样（`Total writes` / `Hal stream dump` 也 0 条）。
+  原因是 `sed -n '1,80p'` 的 80 行被六个 soundfx 的 `Libraries loaded` 段落占满，81 行整文件刚好停在 `Clients` 表头，
+  统计段（`Frames written`）在 80 行之后被截掉；不是音频报错，也不是 0 帧。
+  旁证音频在动：live-logcat.txt:719 `07:45:28.952 audio_hw_rg34xxsp: pcm_open(0,0,PCM_OUT) ok`；`live-audio-late.txt` 的 Audio event log 有 21 条 `setStreamVolume`（07:45:05–07:45:28）。
+  最小修法（待确认，不动代码）：把 **晚段** `sed -n '1,80p' /metadata/dsh/dsh-af-late.txt` 放宽到 `1,400p`，
+  或在 rm 前加一行 `grep -E 'Frames written|Total writes|Hal stream dump' /metadata/dsh/dsh-af-late.txt`。
