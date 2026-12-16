@@ -44,9 +44,11 @@
 - **PASS** `live-audio-late.txt:1` 的 `dumpsys media.audio_flinger (late)` 非空（到 82 行 audio_policy 为止，共 80 行输出）。
 - **PASS** live-logcat.txt / live-logcat-late.txt / live-logcat-after.txt / kmsg-ba24ec10.txt：
   `AudioFlinger server died` 0、`signal 13` 0、`blocked syscall` 0、`Fatal signal`/`am_crash` 0。
-- **唯一卡点（未全绿）**：`live-audio-late.txt` 没有 `Frames written` 字样（`Total writes` / `Hal stream dump` 也 0 条）。
+- **遗留取证小项（不阻塞，已裁定）**：`live-audio-late.txt` 没有 `Frames written` 字样（`Total writes` / `Hal stream dump` 也 0 条）。
   原因是 `sed -n '1,80p'` 的 80 行被六个 soundfx 的 `Libraries loaded` 段落占满，81 行整文件刚好停在 `Clients` 表头，
   统计段（`Frames written`）在 80 行之后被截掉；不是音频报错，也不是 0 帧。
   旁证音频在动：live-logcat.txt:719 `07:45:28.952 audio_hw_rg34xxsp: pcm_open(0,0,PCM_OUT) ok`；`live-audio-late.txt` 的 Audio event log 有 21 条 `setStreamVolume`（07:45:05–07:45:28）。
-  最小修法（待确认，不动代码）：把 **晚段** `sed -n '1,80p' /metadata/dsh/dsh-af-late.txt` 放宽到 `1,400p`，
-  或在 rm 前加一行 `grep -E 'Frames written|Total writes|Hal stream dump' /metadata/dsh/dsh-af-late.txt`。
+- **最终裁定（16:35，用户）：音频主线验收通过。** 依据：6 个 soundfx 库全载入、SIGPIPE 与 blocked syscall 归零、`pcm_open ok` 且此前已实锤发声（sd173 `Frames written: 909120`）。
+  不为了放宽 `sed` 单独重编/刷卡。
+- **待办（下次功能改动顺手带）**：`patch-live-snapshot.py` 晚段 `sed -n '1,80p' /metadata/dsh/dsh-af-late.txt` 后、`rm` 前追加
+  `grep -E 'Frames written|Total writes|Hal stream dump' /metadata/dsh/dsh-af-late.txt`（或把 80 放宽到 400）。
