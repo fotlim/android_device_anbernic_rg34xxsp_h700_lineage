@@ -39,9 +39,18 @@ LOG=/metadata/dsh/fix.log
 # Boot c3d7c778: sd172's /system copy has memfd_create at line 49, yet the process
 # still dies "blocked syscall: memfd_create" every 5 s (2703/2714/2731/2740).
 # Write the allowance as the vendor additional policy instead.
+# sd174: ba216afd passed memfd_create but died one call later:
+#   #04 ftruncate64 <- ashmem_create_region+160 <- MemoryHeapBase
+# (ashmem-dev.cpp memfd_create_region: memfd_create -> ftruncate -> fcntl).
+# Add ftruncate64 (and ftruncate; fcntl is in minijail's log-syscall allow list).
 mkdir -p /vendor/etc/seccomp_policy 2>>$LOG
 chmod 0755 /vendor/etc/seccomp_policy 2>>$LOG
-echo 'memfd_create: 1' > /vendor/etc/seccomp_policy/mediaextractor.policy 2>>$LOG
+{
+  echo 'memfd_create: 1'
+  echo 'ftruncate64: 1'
+  echo 'ftruncate: 1'
+  echo 'fcntl: 1'
+} > /vendor/etc/seccomp_policy/mediaextractor.policy 2>>$LOG
 chmod 0644 /vendor/etc/seccomp_policy/mediaextractor.policy 2>>$LOG
 
 # Every policy in that directory ends with two @include lines:

@@ -94,6 +94,7 @@ ANR=$(ls -t /data/anr/anr_* 2>/dev/null | head -1)
 cp /system/etc/seccomp_policy/mediacodec.policy $CARD/DEBUG/live-mediacodec.policy 2>>$LOG
 cp /system/etc/seccomp_policy/mediaextractor.policy $CARD/DEBUG/live-mediaextractor.policy 2>>$LOG
 cp /apex/com.android.media/etc/seccomp_policy/mediaextractor.policy $CARD/DEBUG/live-apex-mediaextractor.policy 2>>$LOG
+cp /vendor/etc/seccomp_policy/mediaextractor.policy $CARD/DEBUG/live-vendor-mediaextractor.policy 2>>$LOG
 cp /system/etc/init/netd.rc $CARD/DEBUG/live-netd.rc 2>>$LOG
 {
     echo "preloaded-classes: $(wc -l < /system/etc/preloaded-classes) lines, $(grep -c android.renderscript /system/etc/preloaded-classes) renderscript lines"
@@ -101,7 +102,7 @@ cp /system/etc/init/netd.rc $CARD/DEBUG/live-netd.rc 2>>$LOG
     echo "mediacodec.policy: $(wc -l < /system/etc/seccomp_policy/mediacodec.policy) lines, $(grep -c @include /system/etc/seccomp_policy/mediacodec.policy) includes"
     echo "mediaextractor.policy: $(wc -l < /system/etc/seccomp_policy/mediaextractor.policy) lines, $(grep -c '^memfd_create:' /system/etc/seccomp_policy/mediaextractor.policy) memfd_create"
     echo "apex mediaextractor.policy: $(wc -l < /apex/com.android.media/etc/seccomp_policy/mediaextractor.policy) lines, $(grep -c '^memfd_create:' /apex/com.android.media/etc/seccomp_policy/mediaextractor.policy) memfd_create, $(grep -c '^@include' /apex/com.android.media/etc/seccomp_policy/mediaextractor.policy) includes"
-    echo "vendor mediaextractor.policy: $(wc -l < /vendor/etc/seccomp_policy/mediaextractor.policy 2>/dev/null) lines, $(grep -c '^memfd_create:' /vendor/etc/seccomp_policy/mediaextractor.policy 2>/dev/null) memfd_create"
+    echo "vendor mediaextractor.policy: $(wc -l < /vendor/etc/seccomp_policy/mediaextractor.policy 2>/dev/null) lines, $(grep -c '^memfd_create:' /vendor/etc/seccomp_policy/mediaextractor.policy 2>/dev/null) memfd_create, $(grep -c '^ftruncate64:' /vendor/etc/seccomp_policy/mediaextractor.policy 2>/dev/null) ftruncate64, $(grep -c '^ftruncate:' /vendor/etc/seccomp_policy/mediaextractor.policy 2>/dev/null) ftruncate, $(grep -c '^fcntl:' /vendor/etc/seccomp_policy/mediaextractor.policy 2>/dev/null) fcntl"
     echo "systemserver-classpath rc files: $(grep -l SYSTEMSERVERCLASSPATH /vendor/etc/init/*.rc 2>/dev/null | wc -l)"
     echo "memtrack stub module: $(ls /vendor/lib64/hw/memtrack.default.so 2>/dev/null | wc -l)"
     echo "memtrack service rc: $(grep -c 'IMemtrack default' /vendor/etc/init/android.hardware.memtrack@1.0-service.rc 2>/dev/null)"

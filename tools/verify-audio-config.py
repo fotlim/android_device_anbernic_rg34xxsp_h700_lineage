@@ -50,12 +50,18 @@ def main():
     e = ET.fromstring(EFFECTS.read_text(encoding="utf-8"))
     assert e.tag.rsplit("}", 1)[-1] == "audio_effects_conf"
     assert e.attrib.get("version") == "2.0"
-    kids = list(e)
-    assert len(kids) == 2 and kids[0].tag.rsplit("}", 1)[-1] == "libraries" and len(kids[0]) == 0
-    assert kids[1].tag.rsplit("}", 1)[-1] == "effects" and len(kids[1]) == 0
+    ns = "{http://schemas.android.com/audio/audio_effects_conf/v2_0}"
+    libs = e.findall("./" + ns + "libraries/" + ns + "library")
+    fx = e.findall("./" + ns + "effects/" + ns + "effect")
+    # sd174: the empty config (sd171) made AudioFxService crash (Equalizer cannot be
+    # created); the vendor image has the six soundfx libraries, so use the AOSP
+    # full audio_effects.xml which loads them and defines the 12 standard effects.
+    assert len(libs) == 6 and len(fx) == 12, (len(libs), len(fx))
+    assert "bundle" in {x.attrib.get("name") for x in libs}
+    assert any(x.attrib.get("name") == "equalizer" for x in fx)
 
     print("OK: audio_policy_configuration.xml self-contained (1 primary module, Speaker 48k/16bit/stereo, "
-          "70 volume + 15 reference entries); audio_effects.xml is a valid empty config")
+          "70 volume + 15 reference entries); audio_effects.xml loads 6 soundfx libraries / 12 effects")
     return 0
 
 
