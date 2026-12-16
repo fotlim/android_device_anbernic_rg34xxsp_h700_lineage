@@ -63,3 +63,8 @@
   `processors/core` 对 s2idle 本来不支持。`kmsg-81749c80` 的 `suspend entry` 只 5 条（全为上述 test）；
   pm_test none 后没有再发真实 s2idle。**结论：真正的 s2idle 停摆（s2idle_loop 的 CPU idle 路）未被本次
   五级覆盖，仍需下一包用 `pm_test=none` 直接 `echo freeze > /sys/power/state` 复现。**
+
+> **后记（22:20，sd179 boot 576fd585）**：sd179 复跑旧五级时 **devices 级挂死**（freezer 后 14:20:04 起无返回，
+> kmsg 只 1 条 suspend entry/exit，无 devices complete），未到新增的真 s2idle 段。与 sd178 的 devices rc0 6s 相反
+> → 上述「dpm_suspend 全过、device suspend callback 嫌疑排除」**撤回**；该级是偶发挂死，Top5 嫌疑重新成立。
+> 详见 `docs/PM-S2IDLE-sd179.md` 上机实测节。

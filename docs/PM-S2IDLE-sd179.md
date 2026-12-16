@@ -45,3 +45,17 @@ patch-live-snapshot.py 新增的 LIVE_SH 段：
 1. 把卡插回 RG34XX-SP，短按电源开机，等系统起来（快照会自己执行，约 2 分钟）。
 2. 黑屏说明进 s2idle：等 30 秒；不亮就按一下电源键（或开合一下盖子）。
 3. 醒来后等脚本收尾 → 关机 → 拔卡插回电脑 → 把 `G:\DEBUG` 新文件发我（重点 `pm-s2idle.log`）。
+
+## 上机实测（boot 576fd585，sd179 卡，22:20 收到）
+
+- `ran-576fd585.txt`：`stage 8: init.android xok=1 size=2217672` → **sd179 已加载**；dmesg `Linux version ... #7` 同 sd178。
+- **没有 `pm-s2idle.log`** → sd179 新增的真 s2idle 段根本没执行到。
+- `pm-bisect.log` 6145 B，只到第 40 行：freezer start 14:19:59 → returned rc=0 14:20:04（5s，正常）；
+  devices start 14:20:04 → `=== level devices: echo freeze > /sys/power/state ===` 之后**无 returned、无回读**，文件到此为止（14:20:04 后全 G:\DEBUG 无新写）。
+- `kmsg-576fd585.txt`：`PM: suspend entry (s2idle)` 1 条（488.023s）→ `Waiting for 5 second(s)` → `suspend exit` 493.183s，
+  仅 freezer 这一次；**无第二条 suspend entry、无 suspend of devices complete**。`tb: up=487.89` 是最后心跳，之后停。
+- **判断**：sd179 卡在旧五级 pm_test 的 `devices` 级（dpm_suspend 阶段挂死），没有走到新加的 `pm_test=none` 真 s2idle 段，
+  也没有到 s2idle_loop。与 sd178（81749c80）同级的 devices rc0 6s 相反 → 该级是**偶发挂死**，上一轮
+  “dpm_suspend 全过、device callback 嫌疑排除”的结论撤回；Top5 嫌疑重新成立。
+- **下一包 sd180**：先删/跳过旧五级 pm_test loop（已被这轮证明会随机挡路），直接 `pm_test=none` → `echo s2idle` → `echo freeze` 一次；
+  若要抓 devices 挂点，需记录 dpm 最后 debug 或 watchdog。
