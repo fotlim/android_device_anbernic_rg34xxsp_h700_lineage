@@ -164,8 +164,10 @@ cp /system/etc/init/netd.rc $CARD/DEBUG/live-netd.rc 2>>$LOG
   service list 2>&1 | grep -i audio
   echo "--- ps -A | grep -i audio ---"
   ps -A 2>&1 | grep -i audio
-  echo "--- dumpsys media.audio_flinger | head -50 ---"
-  timeout 20 dumpsys media.audio_flinger 2>&1 | head -50
+  echo "--- dumpsys media.audio_flinger (to file; NOT | head: sd175) ---"
+  timeout 20 dumpsys media.audio_flinger > /tmp/dsh-af.txt 2>&1
+  sed -n '1,50p' /tmp/dsh-af.txt
+  rm -f /tmp/dsh-af.txt
   echo "--- dumpsys media.audio_policy | head -80 ---"
   timeout 20 dumpsys media.audio_policy 2>&1 | head -80
   echo "--- logcat -d | grep -iE AudioFlinger|audio_hw|IDevicesFactory | tail -40 ---"
@@ -334,7 +336,9 @@ logcat -d -b main -b system -b crash -v threadtime 2>/dev/null | tail -c 262144 
 # it again here (after the setting is used) to see whether playback really ran.
 {
   echo "===== dumpsys media.audio_flinger (late) ====="
-  timeout 20 dumpsys media.audio_flinger 2>&1 | head -80
+  timeout 20 dumpsys media.audio_flinger > /tmp/dsh-af-late.txt 2>&1
+  sed -n '1,80p' /tmp/dsh-af-late.txt
+  rm -f /tmp/dsh-af-late.txt
   echo "===== dumpsys media.audio_policy (late, first 200) ====="
   timeout 20 dumpsys media.audio_policy 2>&1 | head -200
   echo "===== dumpsys audio (late, volume) ====="
