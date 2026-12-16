@@ -475,6 +475,33 @@ timeout 12 dumpsys power > $CARD/DEBUG/live-power-late.txt 2>&1
   echo "===== window policy wakefulness ====="
   timeout 12 dumpsys window policy 2>/dev/null | grep -E 'mAwake|mScreenOn|mSystemBooted|mShowingBootMessages|mKeyguardDrawComplete|mWindowManagerDrawComplete'
 } > $CARD/DEBUG/live-bootwin-late.txt 2>&1
+# sd178: s2idle pm_test five-level bisect.  Keep screen_off_timeout=2147483647 (set earlier).
+# Iron rule: write the level marker to the card and sync BEFORE echoing to /sys/power/state,
+# and log the return code + dmesg filter immediately after it returns, then sync again.
+PMTEST_LOG=$CARD/DEBUG/pm-bisect.log
+ echo "===== pm-bisect start $(date) =====" > $PMTEST_LOG
+ echo "screen_off_timeout=$(settings get system screen_off_timeout 2>&1)" >> $PMTEST_LOG
+ echo "mem_sleep_before=$(cat /sys/power/mem_sleep 2>&1)" >> $PMTEST_LOG
+ echo 1 > /sys/power/pm_debug_messages 2>>$PMTEST_LOG
+ echo s2idle > /sys/power/mem_sleep 2>>$PMTEST_LOG
+ echo "mem_sleep_after=$(cat /sys/power/mem_sleep 2>&1) pm_test_before=$(cat /sys/power/pm_test 2>&1)" >> $PMTEST_LOG
+ sync
+ for lvl in freezer devices platform processors core; do
+   echo "=== level $lvl start $(date) ===" >> $PMTEST_LOG
+   sync
+   echo $lvl > /sys/power/pm_test
+   echo "=== level $lvl: echo freeze > /sys/power/state ===" >> $PMTEST_LOG
+   sync
+   echo freeze > /sys/power/state 2>>$PMTEST_LOG
+   rc=$?
+   echo "=== level $lvl: returned rc=$rc at $(date) ===" >> $PMTEST_LOG
+   dmesg | grep -iE "PM:|suspend|freeze|dpm|error|fail" | tail -30 >> $PMTEST_LOG 2>&1
+   echo "=== level $lvl: pm_test=$(cat /sys/power/pm_test 2>&1) ===" >> $PMTEST_LOG
+   sync
+ done
+ echo none > /sys/power/pm_test
+ echo "===== pm-bisect end $(date) =====" >> $PMTEST_LOG
+ sync
 sync
 echo "snapshot: diag-audio-pm $(wc -c < $CARD/DEBUG/diag-audio-pm.log 2>/dev/null) bytes" >> $LOG
 sync
