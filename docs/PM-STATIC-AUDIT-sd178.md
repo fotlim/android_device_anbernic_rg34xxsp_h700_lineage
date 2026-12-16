@@ -150,3 +150,15 @@
   （cpuidle/psci、timer、wakeup source 不回线）而不是 driver suspend，改查 `s2idle` 的
   `psci_suspend_finisher`/`cpuidle` 与 wakeup 配置。
 - 任一级返回 -EAGAIN/-1 或没写 `returned rc=`：那张卡就是该级卡死，前面 `level ... start` 是铁证。
+
+## 5. 上机实测回填（boot 81749c80，sd178）
+
+- `pm-bisect.log`：freezer rc0（5s）、devices rc0（6s，devices complete 330ms/resume 1116ms）、
+  platform rc0（7s，late2.56ms/noirq2.24ms；其间 hci0 fw download -110）；processors/core rc1
+  ——全是 `Unsupported test mode for suspend to idle` 的 -EAGAIN（见 §0），非失败。
+- 三条有效级全过 → dpm_suspend / platform_suspend_ops 无卡点，原 Top1-4 的 device callback
+  不是该路径的元凶。**但 `suspend_test(TEST_PLATFORM)` 在 `suspend.c:445-449` 处 goto
+  Platform_wake，在 `if (state==PM_SUSPEND_TO_IDLE) s2idle_loop();` 之前 → s2idle_loop（CPU idle
+  路）完全没被测到**；kmsg 的 `suspend entry` 只 5 条=五次 pm_test，pm_test none 后无真实 s2idle。
+  下一包须 `pm_test=none` 直接 `echo freeze > /sys/power/state` 复现。Top5 静态排序保留，
+  但证据优先级为：s2idle_loop/cpuidle > device suspend。

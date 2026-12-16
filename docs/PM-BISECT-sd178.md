@@ -40,3 +40,26 @@
 - `init.android`：2,217,600 B，sha256 `ada26ef14c1c0d02ce390c648972f5f4030a357fc89cebf4e720344ccc765545`
 - `stage-sd178/SHA256SUMS.txt`、`stage-sd178/flash-sd178.ps1`。
 - G:\ 已挂载 → 已直接覆盖 `G:\Image`、`G:\initrd.img`，Get-FileHash 一致，已 eject。
+
+## 上机实测（boot 81749c80，sd178 卡）
+
+- `ran-81749c80.txt:46`：`stage 8: init.android xok=1 size=2217600` → sd178；`dmesg-81749c80.txt`
+  `Linux version 7.1.2+ ... #7 SMP PREEMPT Wed Dec 16 17:46:59 CST 2026` → 新内核。
+- `pm-bisect.log`：start 13:52:38 GMT → end 13:53:01 GMT，五级结果：
+
+| 级别 | 开始→返回 | rc | 关键日志 |
+|---|---:|---:|---|
+| freezer | 13:52:39→44 | 0 | `PM: suspend debug: Waiting for 5 second(s).` → `suspend exit`（只做 freezer，5s）|
+| devices | 13:52:45→51 | 0 | `suspend of devices complete after 330.010 msecs` / resume 1116.785ms |
+| platform | 13:52:52→59 | 0 | devices+late 2.564ms+noirq 2.240ms → Waiting → resume all → exit；期间 hci0 `RTL: download fw command failed (-110)` |
+| processors | 13:52:59→13:53:00 | **1** | `PM: Unsupported test mode for suspend to idle, please choose none/freezer/devices/platform.`（-EAGAIN）|
+| core | 13:53:00→00 | **1** | 同上（-EAGAIN）|
+
+- **判读**：能跑的 **freezer / devices / platform 全部 rc0 且 5–7s 正常返回**；`processors/core` 的 rc1 是
+  `kernel/power/suspend.c:583-585` 的 s2idle 限制（静态审计已预告），不是失败。dpm_suspend 全过
+  → rtw88/sunxi-mmc/panfrost/sun4i-codec 等 device suspend callback 嫌疑未在此路径发作。
+- **重要**：`suspend_test(TEST_PLATFORM)` 在 `suspend.c:445-449` 的 `goto Platform_wake` 位于
+  `if (state == PM_SUSPEND_TO_IDLE) s2idle_loop();` **之前** → platform 通过根本没进入 s2idle_loop；
+  `processors/core` 对 s2idle 本来不支持。`kmsg-81749c80` 的 `suspend entry` 只 5 条（全为上述 test）；
+  pm_test none 后没有再发真实 s2idle。**结论：真正的 s2idle 停摆（s2idle_loop 的 CPU idle 路）未被本次
+  五级覆盖，仍需下一包用 `pm_test=none` 直接 `echo freeze > /sys/power/state` 复现。**
