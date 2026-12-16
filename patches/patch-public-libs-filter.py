@@ -31,6 +31,19 @@ SRC=/metadata/dsh/public.libraries.txt
 FILT=/metadata/dsh/list.txt
 LOG=/metadata/dsh/fix.log
 
+# sd173: mediaextractor DOES NOT read /system/etc/seccomp_policy/mediaextractor.policy.
+# main_extractorservice.cpp sets kSystemSeccompPolicyPath to
+# /apex/com.android.media/etc/seccomp_policy/mediaextractor.policy (read-only APEX,
+# 50 lines, 2 includes). SetUpMinijail() appends the optional vendor file
+# /vendor/etc/seccomp_policy/mediaextractor.policy to that base text.
+# Boot c3d7c778: sd172's /system copy has memfd_create at line 49, yet the process
+# still dies "blocked syscall: memfd_create" every 5 s (2703/2714/2731/2740).
+# Write the allowance as the vendor additional policy instead.
+mkdir -p /vendor/etc/seccomp_policy 2>>$LOG
+chmod 0755 /vendor/etc/seccomp_policy 2>>$LOG
+echo 'memfd_create: 1' > /vendor/etc/seccomp_policy/mediaextractor.policy 2>>$LOG
+chmod 0644 /vendor/etc/seccomp_policy/mediaextractor.policy 2>>$LOG
+
 # Every policy in that directory ends with two @include lines:
 #     @include /system/etc/seccomp_policy/crash_dump.<arch>.policy
 #     @include /system/etc/seccomp_policy/code_coverage.<arch>.policy
@@ -75,6 +88,7 @@ fix_policies() {
 }
 
 echo "start" > $LOG
+echo "vendor mediaextractor.policy: $(wc -c < /vendor/etc/seccomp_policy/mediaextractor.policy 2>/dev/null) bytes" >> $LOG
 fix_policies
 : > $FILT
 while read -r lin; do

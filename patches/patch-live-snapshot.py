@@ -93,12 +93,15 @@ ANR=$(ls -t /data/anr/anr_* 2>/dev/null | head -1)
 # dropped its android.renderscript lines or zygote will die again.
 cp /system/etc/seccomp_policy/mediacodec.policy $CARD/DEBUG/live-mediacodec.policy 2>>$LOG
 cp /system/etc/seccomp_policy/mediaextractor.policy $CARD/DEBUG/live-mediaextractor.policy 2>>$LOG
+cp /apex/com.android.media/etc/seccomp_policy/mediaextractor.policy $CARD/DEBUG/live-apex-mediaextractor.policy 2>>$LOG
 cp /system/etc/init/netd.rc $CARD/DEBUG/live-netd.rc 2>>$LOG
 {
     echo "preloaded-classes: $(wc -l < /system/etc/preloaded-classes) lines, $(grep -c android.renderscript /system/etc/preloaded-classes) renderscript lines"
     echo "netd.rc onrestart-restart-zygote: $(grep -c onrestart /system/etc/init/netd.rc) lines"
     echo "mediacodec.policy: $(wc -l < /system/etc/seccomp_policy/mediacodec.policy) lines, $(grep -c @include /system/etc/seccomp_policy/mediacodec.policy) includes"
     echo "mediaextractor.policy: $(wc -l < /system/etc/seccomp_policy/mediaextractor.policy) lines, $(grep -c '^memfd_create:' /system/etc/seccomp_policy/mediaextractor.policy) memfd_create"
+    echo "apex mediaextractor.policy: $(wc -l < /apex/com.android.media/etc/seccomp_policy/mediaextractor.policy) lines, $(grep -c '^memfd_create:' /apex/com.android.media/etc/seccomp_policy/mediaextractor.policy) memfd_create, $(grep -c '^@include' /apex/com.android.media/etc/seccomp_policy/mediaextractor.policy) includes"
+    echo "vendor mediaextractor.policy: $(wc -l < /vendor/etc/seccomp_policy/mediaextractor.policy 2>/dev/null) lines, $(grep -c '^memfd_create:' /vendor/etc/seccomp_policy/mediaextractor.policy 2>/dev/null) memfd_create"
     echo "systemserver-classpath rc files: $(grep -l SYSTEMSERVERCLASSPATH /vendor/etc/init/*.rc 2>/dev/null | wc -l)"
     echo "memtrack stub module: $(ls /vendor/lib64/hw/memtrack.default.so 2>/dev/null | wc -l)"
     echo "memtrack service rc: $(grep -c 'IMemtrack default' /vendor/etc/init/android.hardware.memtrack@1.0-service.rc 2>/dev/null)"
@@ -325,6 +328,25 @@ echo "exit=$?" >> $CARD/DEBUG/live-ahb-probe.txt
 # shows sw::Renderer::executeTask(int) like SurfaceFlinger's own crash, the
 # attribution is airtight.
 logcat -d -b main -b system -b crash -v threadtime 2>/dev/null | tail -c 262144 > $CARD/DEBUG/live-logcat-after.txt 2>>$LOG
+# sd173: audio state after the volume interaction. The diag-audio-pm survey runs
+# at ~45 s, before any user input, so it always says "Frames written: 0". Grab
+# it again here (after the setting is used) to see whether playback really ran.
+{
+  echo "===== dumpsys media.audio_flinger (late) ====="
+  timeout 20 dumpsys media.audio_flinger 2>&1 | head -80
+  echo "===== dumpsys media.audio_policy (late, first 200) ====="
+  timeout 20 dumpsys media.audio_policy 2>&1 | head -200
+  echo "===== dumpsys audio (late, volume) ====="
+  timeout 20 dumpsys audio 2>&1 | grep -iE 'volume|stream' | head -80
+  echo "===== /proc/asound/card0/pcm0p/sub0/status ====="
+  cat /proc/asound/card0/pcm0p/sub0/status 2>&1
+  echo "===== /proc/asound/card0/pcm0p/sub0/hw_params ====="
+  cat /proc/asound/card0/pcm0p/sub0/hw_params 2>&1
+  echo "===== tinymix -D 0 (late) ====="
+  timeout 20 tinymix -D 0 2>&1
+  echo "===== regulators (late) ====="
+  for r in /sys/class/regulator/regulator.*; do echo "$r name=$(cat $r/name 2>/dev/null) state=$(cat $r/state 2>/dev/null) microvolts=$(cat $r/microvolts 2>/dev/null) enabled=$(cat $r/enabled 2>/dev/null)"; done
+} > $CARD/DEBUG/live-audio-late.txt 2>>$LOG
 timeout 5 /vendor/bin/hw/android.hardware.graphics.composer@2.1-service > $CARD/DEBUG/live-hwc21-run.txt 2>&1
 echo "exit=$?" >> $CARD/DEBUG/live-hwc21-run.txt
 timeout 3 /vendor/bin/hw/android.hardware.graphics.composer@2.2-service > $CARD/DEBUG/live-hwc-run.txt 2>&1
