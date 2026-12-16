@@ -502,6 +502,32 @@ PMTEST_LOG=$CARD/DEBUG/pm-bisect.log
  echo none > /sys/power/pm_test
  echo "===== pm-bisect end $(date) =====" >> $PMTEST_LOG
  sync
+# sd179: the pm_test bisect's valid levels all returned before s2idle_loop(), so
+# they never touched the actual suspend-to-idle path.  Now do it for real:
+# pm_test=none, mem_sleep=s2idle, one echo freeze.  Mark before and after on card.
+S2IDLE_LOG=$CARD/DEBUG/pm-s2idle.log
+ echo "===== sd179 s2idle start $(date) =====" > $S2IDLE_LOG
+ echo "mem_sleep=$(cat /sys/power/mem_sleep 2>&1) pm_test=$(cat /sys/power/pm_test 2>&1)" >> $S2IDLE_LOG
+ echo 1 > /sys/power/pm_debug_messages 2>>$S2IDLE_LOG
+ echo s2idle > /sys/power/mem_sleep 2>>$S2IDLE_LOG
+ echo none > /sys/power/pm_test 2>>$S2IDLE_LOG
+ if [ -e /sys/class/rtc/rtc0/wakealarm ]; then
+   echo 0 > /sys/class/rtc/rtc0/wakealarm 2>>$S2IDLE_LOG
+   echo $(( $(date +%s) + 30 )) > /sys/class/rtc/rtc0/wakealarm 2>>$S2IDLE_LOG
+   echo "wakealarm=$(cat /sys/class/rtc/rtc0/wakealarm 2>&1)" >> $S2IDLE_LOG
+ else
+   echo "wakealarm missing" >> $S2IDLE_LOG
+ fi
+ echo "state_before=$(cat /sys/power/state 2>&1) wakeup_count=$(cat /sys/power/wakeup_count 2>&1)" >> $S2IDLE_LOG
+ echo "=== s2idle: echo freeze > /sys/power/state at $(date) ===" >> $S2IDLE_LOG
+ sync
+ echo freeze > /sys/power/state 2>>$S2IDLE_LOG
+ rc=$?
+ echo "=== s2idle: returned rc=$rc at $(date) ===" >> $S2IDLE_LOG
+ dmesg | grep -iE "PM:|suspend|freeze|s2idle|dpm|error|fail" | tail -60 >> $S2IDLE_LOG 2>&1
+ echo "state_after=$(cat /sys/power/state 2>&1) wakeup_count=$(cat /sys/power/wakeup_count 2>&1)" >> $S2IDLE_LOG
+ echo "===== sd179 s2idle end $(date) =====" >> $S2IDLE_LOG
+ sync
 sync
 echo "snapshot: diag-audio-pm $(wc -c < $CARD/DEBUG/diag-audio-pm.log 2>/dev/null) bytes" >> $LOG
 sync
