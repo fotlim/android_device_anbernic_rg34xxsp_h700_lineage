@@ -80,3 +80,26 @@ sd176（boot ba24ec10）音频主线验收通过后的 A 阶段第一包；仍�
   （sd176 20,779,356 `1dc985…`；+5,037,386 主要是 7.1 MB framework-res）。
 - audio HAL：32-bit `77dc9161…` 24,276 B、64-bit `44b2fc57…` 42,288 B。
 - `G:\initrd.img` 已覆盖（同 25,816,742 B / 同 sha），Get-FileHash 一致，已 eject。
+
+## 上机验收（boot f4bcbcbe，sd177 卡）
+
+- `ran-f4bcbcbe.txt:46`：`stage 8: init.android xok=1 size=2213520` → 确实是 sd177。
+- **音量键 PASS**：`live-dumpsys-input.txt:415-420` RecentQueue 有 deviceId=2 的 KeyEvent
+  `keyCode=24 scanCode=115`（VOLUME_UP）与 `keyCode=25 scanCode=114`（VOLUME_DOWN）各 DOWN/UP；
+  `live-audio-late.txt:346-353` AudioService 收到 8 条 `adjustSuggestedStreamVolume(... from android/android uid:1000)`
+  （09:01:10–09:01:21，ADJUST_RAISE/LOWER 都有）→ 映射与调音量路径生效。
+- **默认铃声 PASS**：`live-allprops.txt:366` `[ro.config.ringtone]: [Ring_Synth_04.ogg]`；
+  `Couldn't open fd for content://settings/system/ringtone` 0 条（sd176 为多条）；
+  `Ringtone: Successfully created local player` 8 次、`AudioTrack: stop ... 21789 frames delivered`，试听有真实输出。
+- **耳机插拔 PASS**：`live-logcat` 4 次 `setWiredDeviceConnectionState(type:8...)` 与 HAL `route: headphone=`
+  一一对应：09:01:59.680 AVAILABLE→09:02:01.115 `headphone=1 Speaker Switch=0`；09:02:35.068 UNAVAILABLE→
+  09:02:35.093 `headphone=0 Speaker Switch=1`；09:02:36.227 AVAILABLE→09:02:39.109 `headphone=1...`；
+  09:03:25.710 UNAVAILABLE→09:03:26.545 `headphone=0...`。`WiredAccessoryManager`/`WiredHeadsetManager` 正常。
+  `live-audio-late.txt:384-410` 的 sd177 状态块也有 `capabilities/sw=4`、gpio-257/258/259/261、SwitchValues、
+  setWiredDeviceConnectionState 历史。
+- **捎带 TODO 生效**：`live-audio-late.txt:82-84` 打出 `Total writes: 4249`、`Frames written: 4079040`（84.98 s @48k）、
+  `Hal stream dump:`。`AudioFlinger server died` / `signal 13` / `blocked syscall` = 0。
+- **非阻塞观察**：09:01:15 有 1 次 `ANR in com.android.settings`（Reason: Input dispatching timed out ...
+  does not have a focused window）。`live-anr.txt:188-222` main 线程是 idle MessageQueue，ANR 在第一个 volume key
+  事件 09:01:10 之前 09:01:06 已触发（Settings 09:01:01 START 后冷启动慢），之后 Settings 正常操作
+  → 判为冷启动毛刺，不计入 A 阶段验收，不建议改代码。
