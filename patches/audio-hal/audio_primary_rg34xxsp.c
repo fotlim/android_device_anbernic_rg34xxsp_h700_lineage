@@ -50,6 +50,57 @@ struct rg_stream_out {
     uint64_t frames_written;
 };
 
+/* sd177: headphone route.  WiredAccessoryManager (after
+ * config_useDevInputEventForAudioJack=true) turns the H616 codec jack's
+ * SW_HEADPHONE_INSERT switch into setDeviceConnectionState; AudioFlinger
+ * forwards it as set_parameters("routing=<audio_devices_t>").  The codec has
+ * one LINEOUT shared by Speaker (via the PI5 PA) and Headphone; the switch is
+ * just Speaker Switch.  No GPIO polling: the kernel jack reports by evdev. */
+static pthread_mutex_t rg_route_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static int rg_is_headphone_device(audio_devices_t device)
+{
+    return (device & (AUDIO_DEVICE_OUT_WIRED_HEADSET |
+                      AUDIO_DEVICE_OUT_WIRED_HEADPHONE)) != 0;
+}
+
+static void rg_apply_route(int headphone)
+{
+    struct mixer *mixer;
+    struct mixer_ctl *ctl;
+    int rc;
+
+    pthread_mutex_lock(&rg_route_lock);
+    mixer = mixer_open(RG_PCM_CARD);
+    if (mixer == NULL) {
+        ALOGE("route: mixer_open failed");
+        pthread_mutex_unlock(&rg_route_lock);
+        return;
+    }
+    ctl = mixer_get_ctl_by_name(mixer, "Speaker Switch");
+    if (ctl == NULL) {
+        ALOGE("route: Speaker Switch control not found");
+        mixer_close(mixer);
+        pthread_mutex_unlock(&rg_route_lock);
+        return;
+    }
+    rc = mixer_ctl_set_value(ctl, 0, headphone ? 0 : 1);
+    ALOGI("route: headphone=%d Speaker Switch=%d rc=%d", headphone, headphone ? 0 : 1, rc);
+    mixer_close(mixer);
+    pthread_mutex_unlock(&rg_route_lock);
+}
+
+static void rg_handle_routing_string(const char *kv_pairs)
+{
+    const char *p;
+
+    if (kv_pairs == NULL) return;
+    p = strstr(kv_pairs, "routing=");
+    if (p != NULL) {
+        rg_apply_route(rg_is_headphone_device((audio_devices_t)atoi(p + 8)));
+    }
+}
+
 static uint32_t out_get_sample_rate(const struct audio_stream *stream)
 {
     const struct rg_stream_out *out = (const struct rg_stream_out *)stream;
@@ -114,7 +165,7 @@ static int out_dump(const struct audio_stream *stream, int fd)
 static int out_set_parameters(struct audio_stream *stream, const char *kv_pairs)
 {
     (void)stream;
-    (void)kv_pairs;
+    rg_handle_routing_string(kv_pairs);
     return 0;
 }
 
@@ -235,7 +286,7 @@ static audio_devices_t out_get_device(const struct audio_stream *stream)
 static int out_set_device(struct audio_stream *stream, audio_devices_t device)
 {
     (void)stream;
-    (void)device;
+    rg_apply_route(rg_is_headphone_device(device));
     return 0;
 }
 
@@ -323,7 +374,7 @@ static void adev_close_output_stream(struct audio_hw_device *dev, struct audio_s
 static int adev_set_parameters(struct audio_hw_device *dev, const char *kv_pairs)
 {
     (void)dev;
-    (void)kv_pairs;
+    rg_handle_routing_string(kv_pairs);
     return 0;
 }
 
@@ -440,7 +491,8 @@ static int adev_dump(const struct audio_hw_device *dev, int fd)
 static uint32_t adev_get_supported_devices(const struct audio_hw_device *dev)
 {
     (void)dev;
-    return AUDIO_DEVICE_OUT_SPEAKER;
+    return AUDIO_DEVICE_OUT_SPEAKER | AUDIO_DEVICE_OUT_WIRED_HEADSET |
+           AUDIO_DEVICE_OUT_WIRED_HEADPHONE;
 }
 
 static int adev_get_audio_port(struct audio_hw_device *dev, struct audio_port *port)

@@ -53,6 +53,9 @@ PROP_ANCHOR = '    text += "debug.stagefright.ccodec=0\\n";\n'
 PROP_ADD = PROP_ANCHOR + (
     '    // sd171: lets hw_get_module_by_class("audio", "primary") prefer audio.primary.rg34xxsp.so\n'
     '    text += "ro.hardware.audio.primary=rg34xxsp\\n";\n'
+    '    // sd177: RingtoneManager.ensureDefaultRingtones() reads ro.config.ringtone;\n'
+    '    // without it TYPE_RINGTONE queries DISPLAY_NAME="" and no default is set.\n'
+    '    text += "ro.config.ringtone=Ring_Synth_04.ogg\\n";\n'
 )
 
 CALL_GRAPHICS = "    PublishVendorGraphics(dfd);\n"
@@ -79,6 +82,17 @@ bool PublishAudioHalFiles(int dfd) {
     }
     pubnote("audio-hal: published audio.primary.rg34xxsp 64=%d 32=%d",
             ok64 ? 1 : 0, ok32 ? 1 : 0);
+    // sd177: rebuilt framework-res.apk carries config_useDevInputEventForAudioJack=true,
+    // so WiredAccessoryManager listens to the H616 codec jack's evdev SW switch.
+    bool ovfw = OverlayDir("/system/framework", "/dev/sysfw_upper", "/dev/sysfw_work");
+    if (ovfw) {
+        chmod("/system/framework", 0755);
+        chmod("/dev/sysfw_upper", 0755);
+        chmod("/dev/sysfw_work", 0755);
+    }
+    bool okfw = ovfw && CopyFromRamdisk(dfd, "vendor-overlay/framework-res.apk",
+                                         "/system/framework/framework-res.apk", 0644);
+    pubnote("audio-hal: published framework-res (jack config) %d", okfw ? 1 : 0);
     return ok64 && ok32;
 }
 

@@ -24,4 +24,9 @@
     <!-- Keep the UI at a handheld-friendly scale. -->
     <integer name="config_maximumScreenDensity">0</integer>
 
+    <!-- sd177: let WiredAccessoryManager read the H616 codec jack's
+         SW_HEADPHONE_INSERT switch (evdev "H616 Audio Codec Headphone Jack")
+         instead of only the h2w uevent path. -->
+    <bool name="config_useDevInputEventForAudioJack">true</bool>
+
 </resources>

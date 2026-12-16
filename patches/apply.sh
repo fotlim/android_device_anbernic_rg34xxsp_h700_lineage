@@ -33,7 +33,7 @@ for p in patch-mount-data-rc.py patch-framework-logs-rc.py \
          patch-wifi-feature.py patch-webview-feature.py patch-wifi-supplicant-rc.py \
          patch-system-app-overlay.py patch-mesa-publish.py \
          patch-skip-bootanim.py patch-privapp-log.py \
-         patch-live-snapshot.py patch-skip-suw.py patch-adb-bringup.py patch-joymouse.py patch-joyconfig.py patch-hwc-tune.py patch-settings-overlay.py patch-vintf-omx.py patch-media-codecs.py patch-c2-tune.py patch-audio-hal.py; do
+         patch-live-snapshot.py patch-skip-suw.py patch-adb-bringup.py patch-joymouse.py patch-joyconfig.py patch-hwc-tune.py patch-settings-overlay.py patch-vintf-omx.py patch-media-codecs.py patch-c2-tune.py patch-audio-hal.py patch-sd177-audio-finish.py; do
 	if [ -f "$HERE/$p" ]; then
 		python3 "$HERE/$p" || { echo "$p: FAILED"; exit 1; }
 	fi

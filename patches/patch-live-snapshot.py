@@ -340,6 +340,7 @@ logcat -d -b main -b system -b crash -v threadtime 2>/dev/null | tail -c 262144 
   echo "===== dumpsys media.audio_flinger (late) ====="
   timeout 20 dumpsys media.audio_flinger > /metadata/dsh/dsh-af-late.txt 2>&1
   sed -n '1,80p' /metadata/dsh/dsh-af-late.txt
+  grep -E 'Frames written|Total writes|Hal stream dump' /metadata/dsh/dsh-af-late.txt 2>&1 || true
   rm -f /metadata/dsh/dsh-af-late.txt
   echo "===== dumpsys media.audio_policy (late, first 200) ====="
   timeout 20 dumpsys media.audio_policy 2>&1 | head -200
@@ -351,6 +352,12 @@ logcat -d -b main -b system -b crash -v threadtime 2>/dev/null | tail -c 262144 
   cat /proc/asound/card0/pcm0p/sub0/hw_params 2>&1
   echo "===== tinymix -D 0 (late) ====="
   timeout 20 tinymix -D 0 2>&1
+  echo "===== headphone switch state (sd177) ====="
+  cat /sys/class/input/input1/name 2>&1
+  cat /sys/class/input/input1/capabilities/sw 2>&1
+  cat /sys/kernel/debug/gpio 2>/dev/null | grep -E 'gpio-(257|258|259|261)'
+  timeout 20 dumpsys input 2>&1 | grep -E 'H616 Audio Codec Headphone Jack|SwitchValues' | head -20
+  timeout 20 dumpsys audio 2>&1 | grep -iE 'connected|wired|headphone' | head -40
   echo "===== regulators (late) ====="
   for r in /sys/class/regulator/regulator.*; do echo "$r name=$(cat $r/name 2>/dev/null) state=$(cat $r/state 2>/dev/null) microvolts=$(cat $r/microvolts 2>/dev/null) enabled=$(cat $r/enabled 2>/dev/null)"; done
 } > $CARD/DEBUG/live-audio-late.txt 2>>$LOG
