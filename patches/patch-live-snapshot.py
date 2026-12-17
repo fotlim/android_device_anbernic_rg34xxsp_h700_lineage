@@ -77,6 +77,27 @@ if ! mount -t vfat -o rw /dev/block/mmcblk0p1 $CARD 2>>$LOG; then
     exit 0
 fi
 mkdir -p $CARD/DEBUG 2>>$LOG
+# sd184: daily standby — the old full snapshot is pointless now: with a 60s
+# timeout its sleeps just get frozen and the script keeps waking the device.
+# Write the light receipt here (before any sleep) and exit; no heavy work.
+STANDBY_LOG=$CARD/DEBUG/live-standby-state.txt
+ {
+  echo "===== sd184 standby state $(date) ====="
+  echo "mem_sleep=$(cat /sys/power/mem_sleep 2>&1)"
+  echo "pm_test=$(cat /sys/power/pm_test 2>&1)"
+  echo "pm_debug_messages=$(cat /sys/power/pm_debug_messages 2>&1)"
+  echo "wakeup_count=$(cat /sys/power/wakeup_count 2>&1)"
+  echo "suspend_entry_count=$(dmesg | grep -c 'PM: suspend entry')"
+  echo "suspend_to_idle_count=$(dmesg | grep -c 'PM: suspend-to-idle')"
+  echo "screen_off_timeout=$(settings get system screen_off_timeout 2>&1)"
+  echo "stay_on_while_plugged_in=$(settings get global stay_on_while_plugged_in 2>&1)"
+  echo "dsh_screen_timeout_init=$(settings get global dsh_screen_timeout_init 2>&1)"
+  echo "--- recent PM lines ---"
+  dmesg | grep -iE 'PM: suspend|suspend-to-idle|Triggering wakeup' | tail -30
+ } > $STANDBY_LOG 2>>$LOG
+ sync
+ umount $CARD 2>>$LOG
+ exit 0
 for f in fix.log probe.log public.libraries.txt snapshot.log adb-bringup.log skip-suw.log input-devices.txt storage-diag.txt dumpsys-input.txt joymouse.log audio-route.log; do
     [ -f /metadata/dsh/$f ] && cp /metadata/dsh/$f $CARD/DEBUG/live-$f 2>>$LOG
 done
@@ -475,27 +496,7 @@ timeout 12 dumpsys power > $CARD/DEBUG/live-power-late.txt 2>&1
   echo "===== window policy wakefulness ====="
   timeout 12 dumpsys window policy 2>/dev/null | grep -E 'mAwake|mScreenOn|mSystemBooted|mShowingBootMessages|mKeyguardDrawComplete|mWindowManagerDrawComplete'
 } > $CARD/DEBUG/live-bootwin-late.txt 2>&1
-# sd183: C-stage wrap — daily-use standby.  The test loop is gone: this block is a
-# lightweight, read-only receipt only.  Real config: early-init mem_sleep + one-time
-# 60s screen timeout in patch-skip-suw.py.  NEVER write /sys/power/* state here.
-STANDBY_LOG=$CARD/DEBUG/live-standby-state.txt
- {
-  echo "===== sd183 standby state $(date) ====="
-  echo "mem_sleep=$(cat /sys/power/mem_sleep 2>&1)"
-  echo "pm_test=$(cat /sys/power/pm_test 2>&1)"
-  echo "pm_debug_messages=$(cat /sys/power/pm_debug_messages 2>&1)"
-  echo "wakeup_count=$(cat /sys/power/wakeup_count 2>&1)"
-  echo "suspend_entry_count=$(dmesg | grep -c 'PM: suspend entry')"
-  echo "suspend_to_idle_count=$(dmesg | grep -c 'PM: suspend-to-idle')"
-  echo "screen_off_timeout=$(settings get system screen_off_timeout 2>&1)"
-  echo "stay_on_while_plugged_in=$(settings get global stay_on_while_plugged_in 2>&1)"
-  echo "dsh_screen_timeout_init=$(settings get global dsh_screen_timeout_init 2>&1)"
-  echo "--- recent PM lines ---"
-  dmesg | grep -iE 'PM: suspend|suspend-to-idle|Triggering wakeup' | tail -30
- } > $STANDBY_LOG 2>>$LOG
- sync
 sync
-echo "snapshot: diag-audio-pm $(wc -c < $CARD/DEBUG/diag-audio-pm.log 2>/dev/null) bytes" >> $LOG
 sync
 echo "snapshot: wrote $(ls $CARD/DEBUG/live-* 2>/dev/null | wc -l) files" >> $LOG
 umount $CARD 2>>$LOG

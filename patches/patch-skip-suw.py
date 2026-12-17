@@ -267,8 +267,10 @@ service dsh-skip-suw /system/bin/sh /metadata/dsh/dsh-skip-suw.sh
     group root
 
 # sd183: sysfs mem_sleep is not persistent -> choose s2idle every early-init.
+# sd184: pm_debug_messages=1 required for the `PM: suspend-to-idle` acceptance line.
 on early-init
     write /sys/power/mem_sleep s2idle
+    write /sys/power/pm_debug_messages 1
 """
 
 NEW_CODE = r'''// sd112: mark the device provisioned and drop to the launcher, because
