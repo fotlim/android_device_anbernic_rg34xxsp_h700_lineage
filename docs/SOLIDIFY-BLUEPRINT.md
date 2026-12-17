@@ -1,6 +1,6 @@
 # SOLIDIFY-BLUEPRINT — B 阶段：RG34XX-SP 专属设备树固化蓝图
 
-- 日期：2026-12-16（sd178 之后，只读盘点）
+- 日期：2026-12-16（v1，sd178 之后）；**2026-12-17 16:13 v2（sd184 验收后，展开 3 批）**
 - 目标：把 `patches/apply.sh` 的 first-stage 注入链（33 个循环脚本 + 2 个直调脚本 + 1 个底层 git patch）
   收编回 `device/anbernic/rg34xxsp` 的规范构建；把 25.8 MB `initrd.img` 瘦回去。
 - 红线：不改 `super.img`、不新增重复 VINTF manifest 碎片、不碰 joymouse EVIOCGRAB。
@@ -159,3 +159,54 @@ first_stage_init.cpp 已长到 3,650 行，还带 7.1 MB `framework-res.apk` 与
 - 性能：`live-logcat` 无新的 `Fatal signal/am_crash`，`am_anr` 不增多（sd177 known 1 次冷启动毛刺）。
 - 回滚：每个 S step 保留上一版 `stage-sdN`；失败 → `F:\rg34xxsp\backup-sd177-good` 的 Image+initrd (sha in
   `SHA256SUMS.txt`) 秒回。
+
+---
+
+## 9. v2（2026-12-17，sd184 验收后）：sd178–sd184 新资产 + 3 批渐进固化
+
+### 9.1 sd178–sd184 新增待机/翻盖/内核配置（必须纳入固化）
+
+| # | 新资产 | 来源 / 现状 | 固化归属 |
+|---:|---|---|---|
+| 1 | `CONFIG_PM_DEBUG=y`、`CONFIG_PM_SLEEP_DEBUG=y` | sd178 `kernel/fragment.config`（已入 repo，保留） | 内核 fragment 本身，无需搬 |
+| 2 | **0157 axp20x-pek 吞键回退**：`axp20x_pek_irq()` 恢复 `input_report_key(KEY_POWER,...)`，删 `<linux/suspend.h>` | sd184；只改在 `/root/rg34xxsp-kernel/linux` 工作树。`tools/build-kernel.sh` 的 31 patch 列表仍含 0157（重跑会还原 bug）→ **B2 之前必须把 0157 从 patch 列表/目录移除或换成 repo 内反向 patch** | 内核补丁清单（B2 前硬前置） |
+| 3 | early-init `write /sys/power/mem_sleep s2idle` + `write /sys/power/pm_debug_messages 1` | sd183/184 patch-skip-suw SKIP_RC | **Batch 1 已入树**：`device/.../init/rg34xxsp-standby.rc` |
+| 4 | `config_lidControlsSleep=true`（= Settings.Global.LID_BEHAVIOR_SLEEP=1） | sd183 patch-skip-suw `settings put global lid_behavior 1` | **Batch 1 已入树**：`overlay/frameworks/base/core/res/res/values/config.xml` |
+| 5 | screen_off_timeout 首次 60000 + `dsh_screen_timeout_init` 标记 + 删旧 2147483647/stay_on/keepawake | sd183 patch-skip-suw SKIP_SH 运行期迁移 | Batch 2 用 device 默认/firstboot 脚本替代；现在仍由 patch-skip-suw 做 |
+| 6 | `live-standby-state.txt` 轻量只读 receipt（mount 后早写 exit） | sd184 patch-live-snapshot | 诊断项；B3 一并删 |
+| 7 | DTS：`gpio-keys-lid` 的 `wakeup-source`、`SW_LID`、`EV_ACT_DEASSERTED`；`axp20x-pek` `device_init_wakeup` | 原生 mainline dt；无需改动 | 无（确认保留） |
+
+### 9.2 三批渐进固化（哪批重编什么）
+
+- **Batch 1（本轮已执行）— 静态资产与配置正统入树：仅重编测试模块，不重编 super.img，不瘦 initrd.img。**
+  静态项全部落 `device/anbernic/rg34xxsp`（audio_hal/{音频 HAL 源码,policy/effects XML,media codecs}、keylayout/gpio-keys-volume.kl、
+  seccomp_policy/mediaextractor.policy、init/88-91 rc + rg34xxsp-standby.rc、permissions/webview+wifi、manifest.xml、
+  vendor.prop 的 10 个静态属性、overlay config_lidControlsSleep、DshJoyConfig/DshFallbackHome/dsh-joymouse 源码模块）。
+  验证：`tools/sync-device-tree.sh`；`m -j8 audio.primary.rg34xxsp dsh-joymouse DshJoyConfig DshFallbackHome` exit0（36:23）；
+  `m check-vintf-all` → COMPATIBLE。**不动 TF 卡、不换现有 initrd.img、不 produce super.img**。
+
+- **Batch 2（待用户确认后开编）— 首次重编干净 `super.img` + 首刀瘦身 `initrd.img`。**
+  这是第一个重编 image 的批次（**唯一进入 super.img 重编的批次**；Batch 1 仍只模块级）。范围=原蓝图 §3 S1–S3：
+
+  1. `git switch -c b2-clean-super`；确认 `F:\rg34xxsp\backup-sd184-good\` 可回滚。
+  2. 先处理硬前置：把 0157 从 `/root/rg34xxsp-kernel/patches` 的 build 列表移除（或加 repo 内 undo patch），保证重编 Image 不会回退 sd184。
+  3. 大件搬家：Settings 18.6 MB → `PRODUCT_PACKAGES += Settings`（保留 3 个 Java patch）；mesa 24.64 MB → `device/.../prebuilt/Android.bp`
+     `cc_prebuilt_library_shared`；framework-res 7.13 MB → 由带 overlay 的正常 system build 生成（不再 overlay 旧 APK）。删对应 first-stage block。
+  4. `cd /root/android/lineage && source build/envsetup.sh && lunch lineage_rg34xxsp-userdebug`
+     `rm -f out/target/product/rg34xxsp/{system.img,product.img,system_ext.img,vendor.img,super.img}`
+     `m -j8 systemimage productimage systemextimage vendorimage` → `m -j8 superimage` → 得到**全新干净 super.img**
+     （与 sd184 的旧 super 无承袭）→ 写成 `F:\rg34xxsp\stage-sd185-b2\super.img`（暂不写卡）。
+  5. `_build_init.sh`→`_repack.sh` 产出瘦身 initrd（本轮目标先掉 S1–S3 的 50.4 MB 未压 / 25.8→~2.4? 按蓝图预计 <2 MB化进度），
+     `verify-patch-chain.sh` 行数应从 3658 明显下降；确认 boot 快照仍可跑（`live-standby-state`）。
+  6. 写前回滚点：留 sd184 backup；先只让用户刷 `super.img + initrd.img`（不碰 Image/DTB），回归 §4 全表；过→进入 B3。
+- **Batch 3（终局）— 拆 first-stage 膏药：** Batch2 验收后，照 §2 映射搬剩余 D/VP/RRO/PP/V，删 `apply.sh` 33 循环 + 2 直调 + base
+  first-stage patch（`first_stage_init.cpp` 3658 → 接近 AOSP ~337 行），`initrd.img` → <2 MB；删 `patch-live-snapshot`/`patch-devprobe`/`patch-adb-bringup`
+  等 X 项，最终全量回归；**不再需要重编 super（沿用 Batch2 的）**。
+
+### 9.3 数字（汇报口径）
+
+- 全量 B 完成后可从 first_stage_init 剥离：**33 个 apply 循环 patch-*.py + 2 个直调 patch（drm-master/gralloc-drop-master） + 1 个
+  init-first-stage-publish-ramdisk-fstab.patch = 36**；另有 9 个链外 patch-*.py 属 B3 一并归档。first_stage_init.cpp 3658 行→接近 337 行基线。
+- `initrd.img`：sd184 25,817,195 B（未压 ~54.85 MB）→ 目标 **<2 MB（瘦 ~92%）**；大头 Settings 18.6MB + mesa 24.64MB + framework-res 7.13MB = 92.8%。
+- Batch1 只做编译验证（本批无 image 产出）；Batch2 是第一次、也是唯一一次重编 super.img 的批次。
+

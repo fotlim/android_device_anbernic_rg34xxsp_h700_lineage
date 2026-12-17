@@ -1,0 +1,5 @@
+service drm /system/bin/drmserver
+    class core
+    user root
+    group root
+    writepid /dev/cpuset/foreground/tasks

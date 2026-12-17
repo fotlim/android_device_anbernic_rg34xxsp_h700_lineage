@@ -1,0 +1,6 @@
+on early-init
+    setprop debug.stagefright.c2-poolmask 786432
+    setprop debug.stagefright.ccodec 0
+on boot
+    setprop debug.stagefright.c2-poolmask 786432
+    setprop debug.stagefright.ccodec 0

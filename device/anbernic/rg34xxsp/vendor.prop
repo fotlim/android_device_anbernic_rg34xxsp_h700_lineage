@@ -42,3 +42,17 @@ wifi.interface=wlan0
 drm.service.enabled=true
 # 1 GiB 上 dex2oat 的默认策略太重
 pm.dexopt.shared=quicken
+
+# ------------------------------------------------------------------ B1 (sd184)
+# 以下是从 first-stage 注入链收编的稳定静态属性（原值见各 patch-*.py）：
+# 内存分配 / 崩溃 / 图形 / 权限，及音频、C2、HWC。
+sys.use_memfd=true
+persist.sys.disable_rescue=true
+hwc.drm.device=/dev/dri/card1
+debug.sf.nobootanimation=1
+ro.control_privapp_permissions=log
+debug.stagefright.c2-poolmask=786432
+debug.stagefright.ccodec=0
+ro.hardware.audio.primary=rg34xxsp
+ro.config.ringtone=Ring_Synth_04.ogg
+hwc.drm.use_overlay_planes=0

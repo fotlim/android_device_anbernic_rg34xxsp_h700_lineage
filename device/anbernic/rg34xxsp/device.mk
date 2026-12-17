@@ -44,6 +44,33 @@ PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/init/init.rg34xxsp.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.rg34xxsp.rc \
     $(DEVICE_PATH)/keylayout/Vendor_484b_Product_14df.kl:$(TARGET_COPY_OUT_VENDOR)/usr/keylayout/Vendor_484b_Product_14df.kl
 
+# ---------------------------------------------------------------------------
+# B1 (sd184): static assets/config from the first-stage chain, now normal
+# device-tree inputs.  The old patch-* chain is still present for rollback.
+# ---------------------------------------------------------------------------
+PRODUCT_COPY_FILES += \
+    $(DEVICE_PATH)/audio_hal/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_configuration.xml \
+    $(DEVICE_PATH)/audio_hal/audio_effects.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_effects.xml \
+    $(DEVICE_PATH)/audio_hal/media_codecs.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs.xml \
+    $(DEVICE_PATH)/audio_hal/media_codecs_performance.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_performance.xml \
+    $(DEVICE_PATH)/init/90-dsh-audio-hal.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/90-dsh-audio-hal.rc \
+    $(DEVICE_PATH)/init/dsh-audio-route.sh:$(TARGET_COPY_OUT_VENDOR)/etc/dsh-audio-route.sh \
+    $(DEVICE_PATH)/init/88-dsh-c2-tune.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/88-dsh-c2-tune.rc \
+    $(DEVICE_PATH)/init/89-dsh-hwc-tune.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/89-dsh-hwc-tune.rc \
+    $(DEVICE_PATH)/init/90-dsh-drmserver.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/90-dsh-drmserver.rc \
+    $(DEVICE_PATH)/init/91-dsh-joymouse.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/91-dsh-joymouse.rc \
+    $(DEVICE_PATH)/init/rg34xxsp-standby.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/rg34xxsp-standby.rc \
+    $(DEVICE_PATH)/keylayout/gpio-keys-volume.kl:$(TARGET_COPY_OUT_VENDOR)/usr/keylayout/gpio-keys-volume.kl \
+    $(DEVICE_PATH)/seccomp_policy/mediaextractor.policy:$(TARGET_COPY_OUT_VENDOR)/etc/seccomp_policy/mediaextractor.policy \
+    $(DEVICE_PATH)/permissions/android.software.webview.xml:$(TARGET_COPY_OUT_SYSTEM)/etc/permissions/android.software.webview.xml \
+    $(DEVICE_PATH)/permissions/android.hardware.wifi.xml:$(TARGET_COPY_OUT_SYSTEM)/etc/permissions/android.hardware.wifi.xml
+
+PRODUCT_PACKAGES += \
+    audio.primary.rg34xxsp \
+    dsh-joymouse \
+    DshJoyConfig \
+    DshFallbackHome
+
 DEVICE_PACKAGE_OVERLAYS += $(DEVICE_PATH)/overlay
 
 # ---------------------------------------------------------------------------

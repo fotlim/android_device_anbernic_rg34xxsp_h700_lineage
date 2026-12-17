@@ -1,0 +1,8 @@
+on early-init
+    setprop ro.hardware.audio.primary rg34xxsp
+on boot
+    chmod 0666 /dev/snd/controlC0
+    chmod 0666 /dev/snd/pcmC0D0p
+    chmod 0666 /dev/snd/seq
+    chmod 0666 /dev/snd/timer
+    exec - root root -- /system/bin/sh /vendor/etc/dsh-audio-route.sh

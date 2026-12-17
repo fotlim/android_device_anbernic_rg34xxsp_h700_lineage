@@ -1,0 +1,4 @@
+service dsh-joymouse /system/bin/dsh-joymouse
+    class core
+    user root
+    group root

@@ -1,0 +1,12 @@
+// sd118/sd150: dsh-joymouse (gamepad -> uinput virtual mouse/keyboard).
+// Source imported from patches/joymouse/joymouse.c in Batch 1.
+cc_binary {
+    name: "dsh-joymouse",
+    srcs: ["joymouse.c"],
+    cflags: [
+        "-O2",
+        "-Wall",
+        "-Werror",
+        "-Wno-unused-parameter",
+    ],
+}

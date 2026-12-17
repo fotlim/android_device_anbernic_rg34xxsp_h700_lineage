@@ -1,0 +1,20 @@
+// sd171: RG34XX-SP primary Audio HAL (real tinyalsa output, not the stub).
+// Built for both ABIs: the 32-bit android.hardware.audio.service loads
+// /vendor/lib/hw/audio.primary.rg34xxsp.so; the 64-bit copy is there too.
+cc_library_shared {
+    name: "audio.primary.rg34xxsp",
+    vendor: true,
+    relative_install_path: "hw",
+    compile_multilib: "both",
+    srcs: ["audio_primary_rg34xxsp.c"],
+    header_libs: ["libhardware_headers"],
+    shared_libs: [
+        "liblog",
+    ],
+    static_libs: ["libtinyalsa"],
+    cflags: [
+        "-Wall",
+        "-Werror",
+        "-Wno-unused-parameter",
+    ],
+}

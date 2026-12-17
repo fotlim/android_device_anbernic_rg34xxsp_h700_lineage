@@ -1,0 +1,8 @@
+# sd183/184 daily standby: sysfs mem_sleep is not persistent -> set s2idle every boot.
+# pm_debug_messages defaults to 0 so enable the `PM: suspend-to-idle` acceptance
+# lines.  Do NOT write pm_test here (must stay none).
+on early-init
+    write /sys/power/mem_sleep s2idle
+    write /sys/power/pm_debug_messages 1
+on boot
+    write /sys/power/mem_sleep s2idle

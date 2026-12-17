@@ -1,0 +1,4 @@
+on early-init
+    setprop hwc.drm.use_overlay_planes 0
+on boot
+    setprop hwc.drm.use_overlay_planes 0

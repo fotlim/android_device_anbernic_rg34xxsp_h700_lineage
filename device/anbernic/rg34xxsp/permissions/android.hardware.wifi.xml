@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<permissions>
+    <!-- sd79: intentionally declares no feature; see patch-wifi-feature.py -->
+</permissions>

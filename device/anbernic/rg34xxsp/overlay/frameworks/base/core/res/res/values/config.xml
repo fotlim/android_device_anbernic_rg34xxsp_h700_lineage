@@ -29,4 +29,8 @@
          instead of only the h2w uevent path. -->
     <bool name="config_useDevInputEventForAudioJack">true</bool>
 
+    <!-- sd183: default Settings.Global.LID_BEHAVIOR = LID_BEHAVIOR_SLEEP.
+         PhoneWindowManager: lid close -> goToSleep, lid open -> wakeUp. -->
+    <bool name="config_lidControlsSleep">true</bool>
+
 </resources>
