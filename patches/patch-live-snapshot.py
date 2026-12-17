@@ -475,58 +475,120 @@ timeout 12 dumpsys power > $CARD/DEBUG/live-power-late.txt 2>&1
   echo "===== window policy wakefulness ====="
   timeout 12 dumpsys window policy 2>/dev/null | grep -E 'mAwake|mScreenOn|mSystemBooted|mShowingBootMessages|mKeyguardDrawComplete|mWindowManagerDrawComplete'
 } > $CARD/DEBUG/live-bootwin-late.txt 2>&1
-# sd178: s2idle pm_test five-level bisect.  Keep screen_off_timeout=2147483647 (set earlier).
-# Iron rule: write the level marker to the card and sync BEFORE echoing to /sys/power/state,
-# and log the return code + dmesg filter immediately after it returns, then sync again.
+# sd180: devices-level WiFi isolation contrast.  Do NOT jump to pm_test=none.
+# Fixed throughout: pm_debug_messages=1, mem_sleep=s2idle, pm_test=devices.
 PMTEST_LOG=$CARD/DEBUG/pm-bisect.log
- echo "===== pm-bisect start $(date) =====" > $PMTEST_LOG
+ echo "===== sd180 pm-bisect start $(date) =====" > $PMTEST_LOG
  echo "screen_off_timeout=$(settings get system screen_off_timeout 2>&1)" >> $PMTEST_LOG
- echo "mem_sleep_before=$(cat /sys/power/mem_sleep 2>&1)" >> $PMTEST_LOG
  echo 1 > /sys/power/pm_debug_messages 2>>$PMTEST_LOG
  echo s2idle > /sys/power/mem_sleep 2>>$PMTEST_LOG
- echo "mem_sleep_after=$(cat /sys/power/mem_sleep 2>&1) pm_test_before=$(cat /sys/power/pm_test 2>&1)" >> $PMTEST_LOG
+ echo devices > /sys/power/pm_test 2>>$PMTEST_LOG
+ echo "fixed pm_debug_messages=$(cat /sys/power/pm_debug_messages 2>&1) mem_sleep=$(cat /sys/power/mem_sleep 2>&1) pm_test=$(cat /sys/power/pm_test 2>&1)" >> $PMTEST_LOG
+ echo "===== STAGE A: WiFi isolated, 3x pm_test=devices =====" >> $PMTEST_LOG
+ svc wifi disable >> $PMTEST_LOG 2>&1
+ echo "svc wifi disable rc=$?" >> $PMTEST_LOG
+ ip link set wlan0 down >> $PMTEST_LOG 2>&1
+ echo "ip link set wlan0 down rc=$?" >> $PMTEST_LOG
+ sleep 2
+ RTW_DRV_DIR=""
+ RTW_NODE=""
+ for d in /sys/bus/sdio/drivers/rtw*; do
+   [ -d "$d" ] || continue
+   echo "rtw sdio driver dir: $d" >> $PMTEST_LOG
+   ls -la "$d" >> $PMTEST_LOG 2>&1
+   for n in "$d"/*; do
+     [ -L "$n" ] || continue
+     case "${n##*/}" in
+       mmc*) RTW_DRV_DIR="$d"; RTW_NODE="${n##*/}"; echo "rtw sdio device node: $n -> $(readlink -f "$n" 2>&1)" >> $PMTEST_LOG ;;
+     esac
+   done
+ done
+ echo "RTW_DRV_DIR=$RTW_DRV_DIR RTW_NODE=$RTW_NODE" >> $PMTEST_LOG
+ if [ -n "$RTW_NODE" ]; then
+   echo "$RTW_NODE" > "$RTW_DRV_DIR/unbind" 2>>$PMTEST_LOG
+   echo "unbind $RTW_DRV_DIR/$RTW_NODE rc=$?" >> $PMTEST_LOG
+ else
+   echo "no rtw sdio device node found; cannot unbind" >> $PMTEST_LOG
+ fi
  sync
- for lvl in freezer devices platform processors core; do
-   echo "=== level $lvl start $(date) ===" >> $PMTEST_LOG
+ A_OK=1
+ [ -n "$RTW_NODE" ] || A_OK=0
+ for i in 1 2 3; do
+   echo "=== stage A round $i: start $(date) ===" >> $PMTEST_LOG
+   dmesg | grep -iE "PM:|dpm|rtw|mmc|suspend|fail|error" | tail -25 >> $PMTEST_LOG 2>&1
+   echo "=== stage A round $i: echo freeze > /sys/power/state ===" >> $PMTEST_LOG
    sync
-   echo $lvl > /sys/power/pm_test
-   echo "=== level $lvl: echo freeze > /sys/power/state ===" >> $PMTEST_LOG
-   sync
+   t0=$(date +%s)
    echo freeze > /sys/power/state 2>>$PMTEST_LOG
    rc=$?
-   echo "=== level $lvl: returned rc=$rc at $(date) ===" >> $PMTEST_LOG
-   dmesg | grep -iE "PM:|suspend|freeze|dpm|error|fail" | tail -30 >> $PMTEST_LOG 2>&1
-   echo "=== level $lvl: pm_test=$(cat /sys/power/pm_test 2>&1) ===" >> $PMTEST_LOG
+   t1=$(date +%s)
+   echo "=== stage A round $i: returned rc=$rc elapsed=$((t1-t0))s at $(date) ===" >> $PMTEST_LOG
+   dmesg | grep -iE "PM:|dpm|rtw|mmc|suspend|fail|error" | tail -25 >> $PMTEST_LOG 2>&1
    sync
+   if [ "$rc" -ne 0 ] || [ $((t1-t0)) -gt 15 ]; then A_OK=0; fi
  done
- echo none > /sys/power/pm_test
- echo "===== pm-bisect end $(date) =====" >> $PMTEST_LOG
+ echo "STAGE A result: A_OK=$A_OK (pass = 3/3 rc=0 ~5s)" >> $PMTEST_LOG
  sync
-# sd179: the pm_test bisect's valid levels all returned before s2idle_loop(), so
-# they never touched the actual suspend-to-idle path.  Now do it for real:
-# pm_test=none, mem_sleep=s2idle, one echo freeze.  Mark before and after on card.
-S2IDLE_LOG=$CARD/DEBUG/pm-s2idle.log
- echo "===== sd179 s2idle start $(date) =====" > $S2IDLE_LOG
- echo "mem_sleep=$(cat /sys/power/mem_sleep 2>&1) pm_test=$(cat /sys/power/pm_test 2>&1)" >> $S2IDLE_LOG
- echo 1 > /sys/power/pm_debug_messages 2>>$S2IDLE_LOG
- echo s2idle > /sys/power/mem_sleep 2>>$S2IDLE_LOG
- echo none > /sys/power/pm_test 2>>$S2IDLE_LOG
- if [ -e /sys/class/rtc/rtc0/wakealarm ]; then
-   echo 0 > /sys/class/rtc/rtc0/wakealarm 2>>$S2IDLE_LOG
-   echo $(( $(date +%s) + 30 )) > /sys/class/rtc/rtc0/wakealarm 2>>$S2IDLE_LOG
-   echo "wakealarm=$(cat /sys/class/rtc/rtc0/wakealarm 2>&1)" >> $S2IDLE_LOG
+ if [ "$A_OK" = "1" ]; then
+   echo "===== STAGE B: rebind WiFi, svc wifi enable, 1x pm_test=devices =====" >> $PMTEST_LOG
+   if [ -n "$RTW_NODE" ]; then
+     echo "$RTW_NODE" > "$RTW_DRV_DIR/bind" 2>>$PMTEST_LOG
+     echo "bind $RTW_DRV_DIR/$RTW_NODE rc=$?" >> $PMTEST_LOG
+   fi
+   svc wifi enable >> $PMTEST_LOG 2>&1
+   echo "svc wifi enable rc=$?" >> $PMTEST_LOG
+   sleep 5
+   echo "=== stage B: echo freeze > /sys/power/state at $(date) ===" >> $PMTEST_LOG
+   sync
+   t0=$(date +%s)
+   echo freeze > /sys/power/state 2>>$PMTEST_LOG
+   rc=$?
+   t1=$(date +%s)
+   echo "=== stage B: returned rc=$rc elapsed=$((t1-t0))s at $(date) ===" >> $PMTEST_LOG
+   dmesg | grep -iE "PM:|dpm|rtw|mmc|suspend|fail|error" | tail -25 >> $PMTEST_LOG 2>&1
+   echo "stage B: pm_test=$(cat /sys/power/pm_test 2>&1)" >> $PMTEST_LOG
+   sync
+   if [ "$rc" -eq 0 ] && [ $((t1-t0)) -le 15 ]; then
+     echo "===== STAGE C: stage B passed -> pm_test=none, one true s2idle =====" >> $PMTEST_LOG
+     echo none > /sys/power/pm_test 2>>$PMTEST_LOG
+     if [ -e /sys/class/rtc/rtc0/wakealarm ]; then
+       echo 0 > /sys/class/rtc/rtc0/wakealarm 2>>$PMTEST_LOG
+       echo $(( $(date +%s) + 30 )) > /sys/class/rtc/rtc0/wakealarm 2>>$PMTEST_LOG
+       echo "wakealarm=$(cat /sys/class/rtc/rtc0/wakealarm 2>&1)" >> $PMTEST_LOG
+     else
+       echo "wakealarm missing" >> $PMTEST_LOG
+     fi
+     echo "state_before=$(cat /sys/power/state 2>&1) wakeup_count=$(cat /sys/power/wakeup_count 2>&1)" >> $PMTEST_LOG
+     echo "=== stage C: echo freeze > /sys/power/state at $(date) ===" >> $PMTEST_LOG
+     sync
+     t0=$(date +%s)
+     echo freeze > /sys/power/state 2>>$PMTEST_LOG
+     rc=$?
+     t1=$(date +%s)
+     echo "=== stage C: returned rc=$rc elapsed=$((t1-t0))s at $(date) ===" >> $PMTEST_LOG
+     dmesg | grep -iE "PM:|suspend|s2idle|dpm|fail|error" | tail -40 >> $PMTEST_LOG 2>&1
+     echo "state_after=$(cat /sys/power/state 2>&1) wakeup_count=$(cat /sys/power/wakeup_count 2>&1)" >> $PMTEST_LOG
+     sync
+   else
+     echo "STAGE B returned rc=$rc -> rtw88 SDIO is the sole culprit (stage C skipped)" >> $PMTEST_LOG
+     sync
+   fi
  else
-   echo "wakealarm missing" >> $S2IDLE_LOG
+   echo "STAGE B skipped: stage A not 3/3" >> $PMTEST_LOG
+   if [ -n "$RTW_NODE" ]; then
+     echo "$RTW_NODE" > "$RTW_DRV_DIR/bind" 2>>$PMTEST_LOG
+     echo "restore bind rc=$?" >> $PMTEST_LOG
+   fi
+   svc wifi enable >> $PMTEST_LOG 2>&1
+   echo "restore svc wifi enable rc=$?" >> $PMTEST_LOG
+   sync
  fi
- echo "state_before=$(cat /sys/power/state 2>&1) wakeup_count=$(cat /sys/power/wakeup_count 2>&1)" >> $S2IDLE_LOG
- echo "=== s2idle: echo freeze > /sys/power/state at $(date) ===" >> $S2IDLE_LOG
- sync
- echo freeze > /sys/power/state 2>>$S2IDLE_LOG
- rc=$?
- echo "=== s2idle: returned rc=$rc at $(date) ===" >> $S2IDLE_LOG
- dmesg | grep -iE "PM:|suspend|freeze|s2idle|dpm|error|fail" | tail -60 >> $S2IDLE_LOG 2>&1
- echo "state_after=$(cat /sys/power/state 2>&1) wakeup_count=$(cat /sys/power/wakeup_count 2>&1)" >> $S2IDLE_LOG
- echo "===== sd179 s2idle end $(date) =====" >> $S2IDLE_LOG
+ echo none > /sys/power/pm_test 2>>$PMTEST_LOG
+ settings put system screen_off_timeout 2147483647 >> $PMTEST_LOG 2>&1
+ settings put global stay_on_while_plugged_in 7 >> $PMTEST_LOG 2>&1
+ svc power stayon true >> $PMTEST_LOG 2>&1
+ echo "restored pm_test=$(cat /sys/power/pm_test 2>&1) screen_off_timeout=$(settings get system screen_off_timeout 2>&1)" >> $PMTEST_LOG
+ echo "===== sd180 pm-bisect end $(date) =====" >> $PMTEST_LOG
  sync
 sync
 echo "snapshot: diag-audio-pm $(wc -c < $CARD/DEBUG/diag-audio-pm.log 2>/dev/null) bytes" >> $LOG
