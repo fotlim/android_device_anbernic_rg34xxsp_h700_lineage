@@ -69,3 +69,14 @@ if (irq == axp20x_pek->irq_dbf) {
 2. **休眠后短按电源键：屏幕亮**（这次 KEY_POWER 能到 Android）；要求单击即可，不是按两下/长按。
 3. 唤醒后 WiFi 连接、扬声器发声正常（不掉网、不静音）。
 4. 翻盖：lid_behavior=1 已设 → 合盖息屏/开盖亮屏。
+
+## 上机实测（boot e25b318f，2026-12-17 15:02 收到）——**电源键唤醒修复成功**
+
+- `ran-e25b318f`: `stage 8: init.android xok=1 size=2217848` → sd184；`live-standby-state.txt` 已生成（1014 B）：
+  mem_sleep=[s2idle] deep, pm_debug_messages=1, screen_off_timeout=60000, stay_on=0, dsh_screen_timeout_init=1,
+  suspend_entry_count=4, suspend_to_idle_count=1（写入时）→ **早写 snapshot 生效**。
+- `kmsg-e25b318f`: 11 entry/11 exit，3 次 `PM: suspend-to-idle`。
+  - 178–186s 3 次 alarmtimer -16 后；**第4次 187.6→251.1s 成功 sit（IRQ25）**。随后 260–276s 又有 5 次 -16，279.8→354.8s 第10次成功 sit（IRQ18+25），355.8→551.45s 第11次成功 sit（IRQ25，195.7s）。
+  - **第11次于 551.45s 由 IRQ25 唤醒后，没有再自动重入 suspend**（前两次成功的 fake auto-wake 后都在 0.1~10s 内马上再次 entry），到 560.3s 出现 `sys.powerctl='shutdown,userrequested'` → 用户已能操作并关机 ⇒ **电源键真唤醒（KEY_POWER 到 Android）成功**。
+  - 期间 `PM: suspend-to-idle` 字样可见（pm_debug_messages=1 生效），`suspend_entry_count` 等可读。
+- 结论：sd184 的 0157 回退生效，**休眠→短按电源键亮屏修复**；sd183 两处补丁也确认生效。剩下：按验收项确认唤醒后 WiFi/扬声器/翻盖即可。
