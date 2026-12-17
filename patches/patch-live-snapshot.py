@@ -475,120 +475,80 @@ timeout 12 dumpsys power > $CARD/DEBUG/live-power-late.txt 2>&1
   echo "===== window policy wakefulness ====="
   timeout 12 dumpsys window policy 2>/dev/null | grep -E 'mAwake|mScreenOn|mSystemBooted|mShowingBootMessages|mKeyguardDrawComplete|mWindowManagerDrawComplete'
 } > $CARD/DEBUG/live-bootwin-late.txt 2>&1
-# sd180: devices-level WiFi isolation contrast.  Do NOT jump to pm_test=none.
-# Fixed throughout: pm_debug_messages=1, mem_sleep=s2idle, pm_test=devices.
+# sd181: Stage C retry after sd180's only blocker was alarmtimer -16 (<2s early wake).
+# sd180 already showed 4/4 devices pass and WiFi excluded.  Do not rerun A/B.
 PMTEST_LOG=$CARD/DEBUG/pm-bisect.log
- echo "===== sd180 pm-bisect start $(date) =====" > $PMTEST_LOG
+ echo "===== sd181 s2idle-retry start $(date) =====" > $PMTEST_LOG
  echo "screen_off_timeout=$(settings get system screen_off_timeout 2>&1)" >> $PMTEST_LOG
  echo 1 > /sys/power/pm_debug_messages 2>>$PMTEST_LOG
  echo s2idle > /sys/power/mem_sleep 2>>$PMTEST_LOG
- echo devices > /sys/power/pm_test 2>>$PMTEST_LOG
+ echo none > /sys/power/pm_test 2>>$PMTEST_LOG
  echo "fixed pm_debug_messages=$(cat /sys/power/pm_debug_messages 2>&1) mem_sleep=$(cat /sys/power/mem_sleep 2>&1) pm_test=$(cat /sys/power/pm_test 2>&1)" >> $PMTEST_LOG
- echo "===== STAGE A: WiFi isolated, 3x pm_test=devices =====" >> $PMTEST_LOG
- svc wifi disable >> $PMTEST_LOG 2>&1
- echo "svc wifi disable rc=$?" >> $PMTEST_LOG
- ip link set wlan0 down >> $PMTEST_LOG 2>&1
- echo "ip link set wlan0 down rc=$?" >> $PMTEST_LOG
- sleep 2
- RTW_DRV_DIR=""
- RTW_NODE=""
- for d in /sys/bus/sdio/drivers/rtw*; do
-   [ -d "$d" ] || continue
-   echo "rtw sdio driver dir: $d" >> $PMTEST_LOG
-   ls -la "$d" >> $PMTEST_LOG 2>&1
-   for n in "$d"/*; do
-     [ -L "$n" ] || continue
-     case "${n##*/}" in
-       mmc*) RTW_DRV_DIR="$d"; RTW_NODE="${n##*/}"; echo "rtw sdio device node: $n -> $(readlink -f "$n" 2>&1)" >> $PMTEST_LOG ;;
-     esac
-   done
+ echo "wakeup_count_start=$(cat /sys/power/wakeup_count 2>&1)" >> $PMTEST_LOG
+ ls -l /sys/class/rtc >> $PMTEST_LOG 2>&1
+ for r in /sys/class/rtc/rtc*; do
+   [ -d "$r" ] || continue
+   if [ -e "$r/wakealarm" ]; then wa=yes; else wa=no; fi
+   echo "rtc dir: $r name=$(cat $r/name 2>&1) wakealarm=$wa" >> $PMTEST_LOG
  done
- echo "RTW_DRV_DIR=$RTW_DRV_DIR RTW_NODE=$RTW_NODE" >> $PMTEST_LOG
- if [ -n "$RTW_NODE" ]; then
-   echo "$RTW_NODE" > "$RTW_DRV_DIR/unbind" 2>>$PMTEST_LOG
-   echo "unbind $RTW_DRV_DIR/$RTW_NODE rc=$?" >> $PMTEST_LOG
+ timeout 20 dumpsys alarm > $CARD/DEBUG/live-alarm-dump.txt 2>&1
+ if [ -f /proc/timer_list ]; then
+   cat /proc/timer_list > $CARD/DEBUG/timer-list-before.txt 2>&1
+   grep -iE 'alarm' /proc/timer_list | head -30 >> $PMTEST_LOG 2>&1
  else
-   echo "no rtw sdio device node found; cannot unbind" >> $PMTEST_LOG
+   echo "no /proc/timer_list" >> $PMTEST_LOG
  fi
- sync
- A_OK=1
- [ -n "$RTW_NODE" ] || A_OK=0
- for i in 1 2 3; do
-   echo "=== stage A round $i: start $(date) ===" >> $PMTEST_LOG
-   dmesg | grep -iE "PM:|dpm|rtw|mmc|suspend|fail|error" | tail -25 >> $PMTEST_LOG 2>&1
-   echo "=== stage A round $i: echo freeze > /sys/power/state ===" >> $PMTEST_LOG
-   sync
-   t0=$(date +%s)
-   echo freeze > /sys/power/state 2>>$PMTEST_LOG
-   rc=$?
-   t1=$(date +%s)
-   echo "=== stage A round $i: returned rc=$rc elapsed=$((t1-t0))s at $(date) ===" >> $PMTEST_LOG
-   dmesg | grep -iE "PM:|dpm|rtw|mmc|suspend|fail|error" | tail -25 >> $PMTEST_LOG 2>&1
-   sync
-   if [ "$rc" -ne 0 ] || [ $((t1-t0)) -gt 15 ]; then A_OK=0; fi
+ echo "--- alarmtimer/clock fdinfo probe ---" >> $PMTEST_LOG
+ grep -lE '^clockid: (8|9)$' /proc/[0-9]*/fdinfo/* 2>/dev/null | head -30 | while read f; do
+   p=${f%/fdinfo/*}
+   echo "timerfd alarm: $f comm=$(cat $p/comm 2>/dev/null)" >> $PMTEST_LOG
+   grep -E '^clockid:|^it_value:|^it_interval:' "$f" >> $PMTEST_LOG 2>&1
  done
- echo "STAGE A result: A_OK=$A_OK (pass = 3/3 rc=0 ~5s)" >> $PMTEST_LOG
+ mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
+ if [ -d /sys/kernel/debug/tracing/events/alarmtimer ]; then
+   echo 1 > /sys/kernel/debug/tracing/events/alarmtimer/enable 2>>$PMTEST_LOG
+   echo > /sys/kernel/debug/tracing/trace 2>>$PMTEST_LOG
+   echo "alarmtimer trace enabled" >> $PMTEST_LOG
+ else
+   echo "alarmtimer tracefs absent" >> $PMTEST_LOG
+ fi
+ echo "===== STAGE C retry loop: pm_test=none, up to 6 attempts =====" >> $PMTEST_LOG
  sync
- if [ "$A_OK" = "1" ]; then
-   echo "===== STAGE B: rebind WiFi, svc wifi enable, 1x pm_test=devices =====" >> $PMTEST_LOG
-   if [ -n "$RTW_NODE" ]; then
-     echo "$RTW_NODE" > "$RTW_DRV_DIR/bind" 2>>$PMTEST_LOG
-     echo "bind $RTW_DRV_DIR/$RTW_NODE rc=$?" >> $PMTEST_LOG
-   fi
-   svc wifi enable >> $PMTEST_LOG 2>&1
-   echo "svc wifi enable rc=$?" >> $PMTEST_LOG
-   sleep 5
-   echo "=== stage B: echo freeze > /sys/power/state at $(date) ===" >> $PMTEST_LOG
+ C_OK=0
+ for i in 1 2 3 4 5 6; do
+   echo "=== stage C try $i: start $(date) ===" >> $PMTEST_LOG
+   echo "wakeup_count_before=$(cat /sys/power/wakeup_count 2>&1)" >> $PMTEST_LOG
+   if [ -f /proc/timer_list ]; then cat /proc/timer_list > $CARD/DEBUG/timer-list-try-$i.txt 2>&1; fi
+   dmesg | grep -iE "PM:|alarmtimer|suspend|dpm|fail|error" | tail -20 >> $PMTEST_LOG 2>&1
+   echo "=== stage C try $i: echo freeze > /sys/power/state ===" >> $PMTEST_LOG
    sync
    t0=$(date +%s)
    echo freeze > /sys/power/state 2>>$PMTEST_LOG
    rc=$?
    t1=$(date +%s)
-   echo "=== stage B: returned rc=$rc elapsed=$((t1-t0))s at $(date) ===" >> $PMTEST_LOG
-   dmesg | grep -iE "PM:|dpm|rtw|mmc|suspend|fail|error" | tail -25 >> $PMTEST_LOG 2>&1
-   echo "stage B: pm_test=$(cat /sys/power/pm_test 2>&1)" >> $PMTEST_LOG
+   echo "=== stage C try $i: returned rc=$rc elapsed=$((t1-t0))s at $(date) ===" >> $PMTEST_LOG
+   dmesg | grep -iE "PM:|alarmtimer|suspend|dpm|fail|error" | tail -30 >> $PMTEST_LOG 2>&1
+   echo "wakeup_count_after=$(cat /sys/power/wakeup_count 2>&1) pm_test=$(cat /sys/power/pm_test 2>&1)" >> $PMTEST_LOG
+   echo "suspend_stats: last_failed_dev=$(cat /sys/power/suspend_stats/last_failed_dev 2>&1) last_failed_errno=$(cat /sys/power/suspend_stats/last_failed_errno 2>&1) last_failed_step=$(cat /sys/power/suspend_stats/last_failed_step 2>&1)" >> $PMTEST_LOG
+   grep alarmtimer /sys/kernel/debug/wakeup_sources 2>/dev/null | tail -5 >> $PMTEST_LOG
    sync
-   if [ "$rc" -eq 0 ] && [ $((t1-t0)) -le 15 ]; then
-     echo "===== STAGE C: stage B passed -> pm_test=none, one true s2idle =====" >> $PMTEST_LOG
-     echo none > /sys/power/pm_test 2>>$PMTEST_LOG
-     if [ -e /sys/class/rtc/rtc0/wakealarm ]; then
-       echo 0 > /sys/class/rtc/rtc0/wakealarm 2>>$PMTEST_LOG
-       echo $(( $(date +%s) + 30 )) > /sys/class/rtc/rtc0/wakealarm 2>>$PMTEST_LOG
-       echo "wakealarm=$(cat /sys/class/rtc/rtc0/wakealarm 2>&1)" >> $PMTEST_LOG
-     else
-       echo "wakealarm missing" >> $PMTEST_LOG
-     fi
-     echo "state_before=$(cat /sys/power/state 2>&1) wakeup_count=$(cat /sys/power/wakeup_count 2>&1)" >> $PMTEST_LOG
-     echo "=== stage C: echo freeze > /sys/power/state at $(date) ===" >> $PMTEST_LOG
-     sync
-     t0=$(date +%s)
-     echo freeze > /sys/power/state 2>>$PMTEST_LOG
-     rc=$?
-     t1=$(date +%s)
-     echo "=== stage C: returned rc=$rc elapsed=$((t1-t0))s at $(date) ===" >> $PMTEST_LOG
-     dmesg | grep -iE "PM:|suspend|s2idle|dpm|fail|error" | tail -40 >> $PMTEST_LOG 2>&1
-     echo "state_after=$(cat /sys/power/state 2>&1) wakeup_count=$(cat /sys/power/wakeup_count 2>&1)" >> $PMTEST_LOG
-     sync
-   else
-     echo "STAGE B returned rc=$rc -> rtw88 SDIO is the sole culprit (stage C skipped)" >> $PMTEST_LOG
-     sync
-   fi
- else
-   echo "STAGE B skipped: stage A not 3/3" >> $PMTEST_LOG
-   if [ -n "$RTW_NODE" ]; then
-     echo "$RTW_NODE" > "$RTW_DRV_DIR/bind" 2>>$PMTEST_LOG
-     echo "restore bind rc=$?" >> $PMTEST_LOG
-   fi
-   svc wifi enable >> $PMTEST_LOG 2>&1
-   echo "restore svc wifi enable rc=$?" >> $PMTEST_LOG
+   if [ "$rc" -eq 0 ]; then C_OK=1; echo "STAGE C try $i: RETURNED rc=0 -> suspend round-trip happened" >> $PMTEST_LOG; break; fi
+   echo "=== stage C try $i: rc!=0 -> sleep 5, retry ===" >> $PMTEST_LOG
    sync
+   sleep 5
+ done
+ echo "STAGE C RETRY result: C_OK=$C_OK" >> $PMTEST_LOG
+ if [ -d /sys/kernel/debug/tracing/events/alarmtimer ]; then
+   echo "===== alarmtimer trace tail =====" >> $PMTEST_LOG
+   tail -40 /sys/kernel/debug/tracing/trace >> $PMTEST_LOG 2>&1
+   echo 0 > /sys/kernel/debug/tracing/events/alarmtimer/enable 2>/dev/null
  fi
  echo none > /sys/power/pm_test 2>>$PMTEST_LOG
  settings put system screen_off_timeout 2147483647 >> $PMTEST_LOG 2>&1
  settings put global stay_on_while_plugged_in 7 >> $PMTEST_LOG 2>&1
  svc power stayon true >> $PMTEST_LOG 2>&1
  echo "restored pm_test=$(cat /sys/power/pm_test 2>&1) screen_off_timeout=$(settings get system screen_off_timeout 2>&1)" >> $PMTEST_LOG
- echo "===== sd180 pm-bisect end $(date) =====" >> $PMTEST_LOG
+ echo "===== sd181 s2idle-retry end $(date) =====" >> $PMTEST_LOG
  sync
 sync
 echo "snapshot: diag-audio-pm $(wc -c < $CARD/DEBUG/diag-audio-pm.log 2>/dev/null) bytes" >> $LOG

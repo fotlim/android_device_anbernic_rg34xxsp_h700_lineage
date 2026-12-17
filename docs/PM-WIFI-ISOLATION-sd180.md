@@ -43,3 +43,22 @@
 - A 3/3 过 → 看 `STAGE B`：无 `returned rc=`（卡死） ⇒ WiFi 唯一凶手；有 returned → 看 `STAGE C`。
 - A 没 3/3 → 看哪一轮 rc/elapsed 不对（阶段 B skipped，非 WiFi 方向）。
 - 全程没有 `pm-s2idle.log`（旧 sd179 的名字已删）。
+
+## 上机实测（boot 1e37122e，2026-12-17 09:22 收到）
+
+- `ran-1e37122e.txt`：`stage 8: init.android xok=1 size=2221920` → **sd180 已加载**（另见下文 5491cf80）。`pm-bisect.log` 01:22:10 → 01:22:52 GMT。
+- **阶段 A（WiFi 隔离）3/3 全过**：`svc wifi disable rc=0`、`ip link set wlan0 down rc=0`；
+  `/sys/bus/sdio/drivers/rtw88_8821cs/mmc2:0001:1` 找到并 `unbind ... rc=0`；
+  round1 01:22:13→19 rc=0 6s；round2 01:22:20→26 rc=0 6s；round3 01:22:26→33 rc=0 6s → `STAGE A result: A_OK=1`。
+- **阶段 B（rebind + svc wifi enable，1 次）也过**：`bind ... rc=0`、`svc wifi enable rc=0`、sleep 5；
+  01:22:38→01:22:45 rc=0 6s → **stage B passed → 进入 Stage C**。
+  ⇒ **WiFi 不是凶手**：无 WiFi 3/3 过、WiFi 回绑也 1/1 过（4/4 devices 都过，跟 sd179 的 1 次挂死相反，说明是偶发、与 WiFi 无关）。
+- **阶段 C（pm_test=none）没进 s2idle_loop，被 alarmtimer 早唤醒挡掉，不是 hang**：
+  01:22:45→01:22:50 `returned rc=1 elapsed=4s`；dmesg：`alarmtimer alarmtimer.0.auto: PM: dpm_run_callback():
+  platform_pm_suspend returns -16` → `PM: failed to suspend: error -16` → `PM: suspend of devices aborted after
+  92.274 msecs` → `PM: Some devices failed to suspend, or early wake event detected`。
+  解释：`kernel/time/alarmtimer.c:261-263`，有 alarmtimer 在 <2s 内到期就 `pm_wakeup_event(dev,2000); return -EBUSY`。
+  `wakealarm missing`（/sys/class/rtc/rtc0/wakealarm 不存在）；`wakeup_count` 151→160；结束已恢复 `pm_test=[none]`、
+  `screen_off_timeout=2147483647`。
+- 另一 boot `5491cf80`：`stage 8 init.android size=2221920`（也是 sd180）但 uptime 只到 86.76s 就停，无 pm-bisect → 用户当时提前关机/重启，未到快照点（无结论）。
+- **下一步**：不 jump；用 Stage C 重试（每次 rc=1 后 sleep 数秒再试，记录 rc/elapsed/dmesg）绕过这个瞬时 <2s alarmtimer，直到真正 `echo freeze` 跑进 s2idle_loop。
