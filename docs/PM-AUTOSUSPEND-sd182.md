@@ -32,3 +32,23 @@
   `8c5b03f3fa1bdce252989c34cc52a8880300211c6c2d08cf6b903a98f72d18bd`
 - `stage-sd182/{initrd.img,SHA256SUMS.txt,flash-sd182.ps1}`；G: 只写 `G:\initrd.img`（`a5de4dd6…` → `3383693b…`），
   `G:\Image` 未动 `cf979f79…`，未动 super.img；已 eject。
+
+## 上机实测（boot 499635a9 + a2a0e4af，2026-12-17 13:36 收到）——**自动息屏 → SystemSuspend → s2idle 成功**
+
+- 两次 boot `ran-499635a9` / `ran-a2a0e4af` 都是 `stage 8: init.android xok=1 size=2217704` → sd182。`pm-autosuspend.log`
+  是最后一次 a2a0e4af 的（04:56:48 → 05:09:13 GMT）：
+  - before `screen_off_timeout=2147483647 stay_on=7`；after `screen_off_timeout=30000 stay_on=0`；
+    `/sys/power/wake_lock` 文件根本不存在（`cat ... No such file or directory`，所以 dsh-keepawake 从未装上，撤的其实只有 timeout/stayon）。
+  - `PMCOUNT_BEFORE=0`；设 timeout 后 `elapsed=81s`（sleep70）得到 **`PMCOUNT_AFTER1=7`**；`mWakefulness=Asleep mStayOn=false
+    mWakeLockSummary=0x1`；`PMCOUNT_END=11`、`wakeup_count=224`。**没走 `input keyevent 223` 强制分支**（PMCOUNT 已 >0）。
+  - `kmsg-a2a0e4af`：共 `PM: suspend entry` 17 / `PM: suspend exit` 17 / `PM: suspend-to-idle` 13。前 4 次：1 次
+    `Freezing user space processes aborted ... (227 tasks refusing to freeze)`（是 `wakeup=true` 的 **aborted**，不是 timeout 的
+    failed，属早唤醒即时退出） + 3 次 alarmtimer -16；**第 5 次 505.0s 起连续成功**：505.0→509.5，然后 509.6→569.5、569.6→629.5
+    …每 59.9s 一循环，一直到 1169.6→1229.5（共 13 次 `suspend-to-idle`，每次 wake 都由 IRQ18+25）。之后脚本 restore
+    screen_off_timeout 等，循环停止（05:09:13）。
+  - 另一 boot 499635a9 同型：13 entry/9 suspend-to-idle，从 504.4s 开始成功，后有 123.7/152.1/108.2s 等更长睡眠；同样有 1 次
+    freeze aborted + 3 次 alarmtimer -16。
+- **判读**：`screen_off_timeout=30000` 一改，系统马上（旧 last-activity 已过）自己 `PM: suspend entry (s2idle)` → `PM: suspend-to-idle`
+  → IRQ 唤醒 → `PM: suspend exit`，**Android SystemSuspend 自动息屏路径走通**，未用手写 `echo freeze`。中段每60s自醒一轮
+  = Android 周期 timer/fd（`active wakeup source: [timerfd]`）；不是旧的 freeze-dead循环（无 failed, 无连续 abort）。
+- 阶段结论：**C「待机」可睡可醒，自动路径也通过**。剩余：每60s周期唤醒的来源可追（若追低功耗）；是否把 timeout=30s 常期保留/恢复常亮由用户定。
