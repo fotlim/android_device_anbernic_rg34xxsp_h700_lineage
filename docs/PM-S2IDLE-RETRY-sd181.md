@@ -27,6 +27,14 @@
 → 读 `timer-list-try-*.txt`/fdinfo 找是哪一个 alarmtimer 常驻，别再盲试。
 重试窗口若真进入 s2idle 不会自己醒（wakealarm 已证不存在）：黑屏后等 30 秒按一下电源键 / 开合盖。
 
+## alarmtimer -16 的来路（静态调研，供读 timer_list 时对照）
+
+- `alarmtimer_suspend()`（kernel/time/alarmtimer.c:218）在 :261-263 判 `ktime_to_ns(min) < 2*NSEC_PER_SEC` → `pm_wakeup_event(dev,2000)` → `-EBUSY`。
+  `min` 来自被冻结的 clock_nanosleep(CLOCK_*_ALARM) 的 `freezer_delta`（:225-230、467-494）或 ALARM_REALTIME/BOOTTIME timerqueue 的最早到期。
+- 候选来源：AlarmManagerService 的 timerfd（`com_android_server_AlarmManagerService.cpp:63-70,119,353`，RTC_WAKEUP→CLOCK_REALTIME_ALARM、ELAPSED_REALTIME_WAKEUP→CLOCK_BOOTTIME_ALARM）；
+  HealthLoop 的周期 timerfd（hardware/interfaces/health/utils/libhealthloop/HealthLoop.cpp:184，fast 60s/slow 600s）；蓝牙 osi/gd alarm（system/bt/osi/src/alarm.cc:327 等）。
+- 本 kernel `CONFIG_FTRACE` 未开 → tracefs 不存在（`alarmtimer tracefs absent` 正常）；改读 `/proc/timer_list`（下一行 expires 剩下多少 ns，<2e9 就是候选）+ fdinfo `clockid: 8|9` + dumpsys alarm。
+
 ## 构建 / 产物
 
 - `_build_init.sh` OK（2026-12-17 09:47），init.android 2,217,720 B sha256 `117e349275a7bd4bb5c61b33fe49e718a70e172f035e56921e72da44a87d0036`
