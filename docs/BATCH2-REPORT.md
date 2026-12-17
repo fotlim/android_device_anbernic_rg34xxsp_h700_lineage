@@ -47,7 +47,7 @@
   含 `android.hardware.media.omx@1.0`；无新增 manifest fragment，无重复；`m check-vintf-all` = **COMPATIBLE**。
 - **audio_policy_configuration.xml**：15,466 B，含 `<volumes>` 70 个 `<volume>` 条目 + `Headphone` devicePort/route（2 处）。
 - **audio_effects.xml**：7,359 B，`<libraries>` 恰 6 个：bundle/reverb/visualizer/downmix/loudness_enhancer/dynamics_processing。
-- **seccomp_policy/mediaextractor.policy**：53 B，4 行 = memfd_create/fruncate64/ftruncate/fcntl 各 `: 1`，mode 0755 世界可读。
+- **seccomp_policy/mediaextractor.policy**：53 B，4 行 = memfd_create/ftruncate64/ftruncate/fcntl 各 `: 1`，mode 0755 世界可读。
 - **keylayout/gpio-keys-volume.kl**：38 B = `key 114 VOLUME_DOWN` / `key 115 VOLUME_UP`。
 - 以上所有 `stat` PASS（mode 0755/0644，root:root，可读）。
 
