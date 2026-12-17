@@ -80,3 +80,12 @@ if (irq == axp20x_pek->irq_dbf) {
   - **第11次于 551.45s 由 IRQ25 唤醒后，没有再自动重入 suspend**（前两次成功的 fake auto-wake 后都在 0.1~10s 内马上再次 entry），到 560.3s 出现 `sys.powerctl='shutdown,userrequested'` → 用户已能操作并关机 ⇒ **电源键真唤醒（KEY_POWER 到 Android）成功**。
   - 期间 `PM: suspend-to-idle` 字样可见（pm_debug_messages=1 生效），`suspend_entry_count` 等可读。
 - 结论：sd184 的 0157 回退生效，**休眠→短按电源键亮屏修复**；sd183 两处补丁也确认生效。剩下：按验收项确认唤醒后 WiFi/扬声器/翻盖即可。
+
+## sd184 人工验收反馈（2026-12-17 15:19，boot 9fdf658c）
+
+- 用户反馈：1 WiFi 熄屏断、亮屏重连（正常）；2 扬声器发声正常；3 前两次合盖/开盖能息/亮屏，**频繁连开关后直接黑屏无反应**。
+- `live-standby-state.txt`（07:11:21）：mem_sleep=[s2idle]、pm_debug=1、timeout60000、stay_on0、init1（early snapshot 生效；当时 entry_count=0）。
+- `kmsg-9fdf658c`：总共只 3 次 `PM: suspend entry`：
+  - 07:11:39.757 SurfaceFlinger power mode0 → 220.69 PM entry → `Freezing user space processes aborted (240 tasks)` → exit；220.99 再 entry → 221.27 `suspend-to-idle` → 222.48 IRQ25 wake → 223.30 exit → 223.39 SF mode2（第一次≈成功，含一次 freeze-abort 过渡）。
+  - 07:14:36–41 密集 SF power mode 0→2→0→2→0（5 秒内 5 次）：36.128 0 →37.294 2 →39.435 0 →40.391 2 →41.616 0 →41.754 finish → **397.748 `PM: suspend entry (s2idle)` 后 kmsg 戛然而止**（无 Filesystems sync / suspend-to-idle / exit）。`ran` 到 up397.20 停；file mtime 7:14:40 同步。→ **第三次(连续快切) suspend 卡死，黑屏无反应**。
+- 判读：不是 wifi/audio；是频繁合开盖触发 suspend 入口/中途卡死（与 sd179 的偶发 device-suspend hang 同签名：最后停在 `PM: suspend entry` 后无进展）。前两次开合正常；**快速连切是压力操作，有竞态**。待下一轮研究（可优先看 sysfs/wakeup_count=13671 巨大 + 3次转场的 wake 未清状态；或改 lid_behavior 触发路径）。
