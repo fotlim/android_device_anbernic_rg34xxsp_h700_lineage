@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""sd112/115: boot-time shortcut that gets past the LineageOS setup wizard AND
-keeps the panel awake.
+"""sd112/115/183: boot-time shortcut that gets past the LineageOS setup wizard and
+now sets up daily-use standby.
 
 Why the wizard has to be skipped (boot 9a3c220d proves it): the wizard itself is
 healthy, but org.lineageos.setupwizard.WifiSetupActivity does
@@ -14,14 +14,10 @@ step in res/raw/lineage_wizard_script.xml also needs Settings activities. Rather
 than stub all of them, once the framework is up we mark the device provisioned
 and drop to the launcher.
 
-Why keep the screen on (boot 3fdfccdb): this handheld has no touchscreen, so
-there is never any user activity and PowerManager turns the screen off after the
-60 s default. The SystemSuspend HAL then enters deep sleep and cannot freeze
-userspace ("Freezing user space processes aborted ... 172 tasks refusing to
-freeze"), so it aborts and retries once a second -- `PM: suspend entry/exit` in a
-tight loop, which looks exactly like the device blinking then powering off.
-Setting an effectively infinite screen-off timeout and stay-on keeps it awake so
-the panel stays lit while we work on the launcher.
+Historical (sd115–sd182) workaround kept the panel awake (infinite screen-off
+timeout + stay-on).  sd183 removes all of that: the old forced values are
+migrated once to the normal 60s default (only first init; user Settings changes
+are preserved afterwards) and the Screen/Suspend path now really works.
 
 Remove this service (and re-enable org.lineageos.setupwizard) once
 com.android.settings, a real WiFi stack and working suspend exist.
@@ -52,24 +48,25 @@ if [ -e /sys/block/zram0/disksize ]; then
 else
     echo "skip-suw: no zram0" >> $LOG
 fi
-# sd120: prevent the panel from timing out AS EARLY AS POSSIBLE. On slow boots
-# sys.boot_completed lands at ~100s, well past the 60s screen-off, so setting this
-# only after boot_completed is too late -- the screen has already gone off and the
-# broken suspend loop (175 tasks refusing to freeze) has started. Retry until the
-# SettingsProvider accepts it (available well before boot_completed).
+# sd183: daily standby.  No forced always-on: on first init only migrate the old
+# 2147483647 sentinel to the 60s default.  After the marker is set, the user's
+# Settings value is left untouched on every boot.
 j=0
 while [ $j -lt 150 ]; do
-    settings put system screen_off_timeout 2147483647 >> $LOG 2>&1
-    [ "$(settings get system screen_off_timeout 2>/dev/null)" = "2147483647" ] && break
+    v=$(settings get system screen_off_timeout 2>/dev/null)
+    [ -n "$v" ] && [ "$v" != "null" ] && break
     j=$((j+1)); sleep 2
 done
-settings put global stay_on_while_plugged_in 7 >> $LOG 2>&1
-svc power stayon true >> $LOG 2>&1
-# sd125: hold a kernel wakelock so the device does not autosuspend. (Stopping the
-# SystemSuspend HAL caused a PowerManager nativeAcquireSuspendBlocker watchdog, so
-# instead keep the wakeup reference held.)
-if [ -e /sys/power/wake_lock ]; then echo dsh-keepawake > /sys/power/wake_lock; echo "skip-suw: wrote /sys/power/wake_lock rc=$?" >> $LOG; else echo "skip-suw: no /sys/power/wake_lock" >> $LOG; fi
-echo "skip-suw: keep-awake after ${j} tries" >> $LOG
+if [ "$(settings get global dsh_screen_timeout_init 2>/dev/null)" != "1" ]; then
+    cur=$(settings get system screen_off_timeout 2>/dev/null)
+    if [ -z "$cur" ] || [ "$cur" = "null" ] || [ "$cur" = "2147483647" ]; then
+        settings put system screen_off_timeout 60000 >> $LOG 2>&1
+    fi
+    settings put global stay_on_while_plugged_in 0 >> $LOG 2>&1
+    svc power stayon false >> $LOG 2>&1
+    settings put global dsh_screen_timeout_init 1 >> $LOG 2>&1
+fi
+echo "skip-suw: screen_off_timeout=$(settings get system screen_off_timeout 2>/dev/null) stay_on=$(settings get global stay_on_while_plugged_in 2>/dev/null) init=$(settings get global dsh_screen_timeout_init 2>/dev/null)" >> $LOG
 n=0
 while [ $n -lt 180 ]; do
     [ "$(getprop sys.boot_completed)" = "1" ] && break
@@ -95,12 +92,11 @@ cmd overlay disable com.android.internal.systemui.navbar.gestural >> $LOG 2>&1
 cmd overlay disable com.android.internal.systemui.navbar.twobutton >> $LOG 2>&1
 settings put secure navigation_mode 0 >> $LOG 2>&1
 echo "skip-suw: navigation_mode=$(settings get secure navigation_mode 2>/dev/null)" >> $LOG
-# sd115: keep the panel awake. No touch => no user activity => 60s screen-off =>
-# SystemSuspend HAL deep-sleep loop that cannot freeze userspace and retries
-# forever (boot 3fdfccdb). An effectively infinite timeout + stay-on stops it.
-settings put system screen_off_timeout 2147483647 >> $LOG 2>&1
-settings put global stay_on_while_plugged_in 7 >> $LOG 2>&1
-svc power stayon true >> $LOG 2>&1
+# sd183: enable LID_BEHAVIOR_SLEEP (1) so 合盖 -> goToSleep; 开盖 wakeUp is unconditional in PhoneWindowManager.
+settings put global lid_behavior 1 >> $LOG 2>&1
+echo "skip-suw: lid_behavior=$(settings get global lid_behavior 2>/dev/null)" >> $LOG
+# sd183: the old sd115 always-on block is removed. screen_off_timeout is left at
+# the one-time 60s default / the user's Settings value set above.
 # sd112: mark provisioned and drop the crashing wizard, then go to the launcher.
 settings put global device_provisioned 1 >> $LOG 2>&1
 settings put secure user_setup_complete 1 >> $LOG 2>&1
@@ -269,12 +265,16 @@ service dsh-skip-suw /system/bin/sh /metadata/dsh/dsh-skip-suw.sh
     oneshot
     user root
     group root
+
+# sd183: sysfs mem_sleep is not persistent -> choose s2idle every early-init.
+on early-init
+    write /sys/power/mem_sleep s2idle
 """
 
 NEW_CODE = r'''// sd112: mark the device provisioned and drop to the launcher, because
 // org.lineageos.setupwizard's WiFi step needs com.android.settings which this
-// product does not build; sd115 also keeps the panel awake so the no-touch
-// device never enters the broken autosuspend loop. See patches/patch-skip-suw.py.
+// product does not build. sd183: daily standby (s2idle early-init; 60s default
+// timeout only on first init, no always-on). See patches/patch-skip-suw.py.
 const char kSkipSuwSh[] =
 %s
 const char kSkipSuwRc[] =

@@ -179,9 +179,9 @@ cp /system/etc/init/netd.rc $CARD/DEBUG/live-netd.rc 2>>$LOG
   ls -l /system/etc/permissions/android.software.webview.xml 2>&1
   cat /system/etc/permissions/android.software.webview.xml 2>&1
   logcat -d -v brief 2>/dev/null | grep -iE 'webview|plat_support' | tail -80
-  echo "===== PM: SKIPPED (sd170: focus WebView/audio; keep screen always on) ====="
-  settings put system screen_off_timeout 2147483647 2>&1
+  echo "===== PM: sd183 daily standby (read-only; no always-on override) ====="
   echo "screen_off_timeout=$(settings get system screen_off_timeout 2>&1)"
+  echo "mem_sleep=$(cat /sys/power/mem_sleep 2>&1)"
   sync
   echo "===== end diag-audio-pm ====="
 } > $CARD/DEBUG/diag-audio-pm.log 2>&1
@@ -475,52 +475,24 @@ timeout 12 dumpsys power > $CARD/DEBUG/live-power-late.txt 2>&1
   echo "===== window policy wakefulness ====="
   timeout 12 dumpsys window policy 2>/dev/null | grep -E 'mAwake|mScreenOn|mSystemBooted|mShowingBootMessages|mKeyguardDrawComplete|mWindowManagerDrawComplete'
 } > $CARD/DEBUG/live-bootwin-late.txt 2>&1
-# sd182: end-to-end auto-suspend test: release the keep-awake bypass and let
-# Android SystemSuspend drive s2idle by normal screen-off (no manual echo freeze).
-AUTO_LOG=$CARD/DEBUG/pm-autosuspend.log
- echo "===== sd182 autosuspend start $(date) =====" > $AUTO_LOG
- echo "before: screen_off_timeout=$(settings get system screen_off_timeout 2>&1) stay_on=$(settings get global stay_on_while_plugged_in 2>&1) wake_lock=$(cat /sys/power/wake_lock 2>&1)" >> $AUTO_LOG
- echo 1 > /sys/power/pm_debug_messages 2>>$AUTO_LOG
- echo s2idle > /sys/power/mem_sleep 2>>$AUTO_LOG
- echo none > /sys/power/pm_test 2>>$AUTO_LOG
- echo "fixed: pm_debug_messages=$(cat /sys/power/pm_debug_messages 2>&1) mem_sleep=$(cat /sys/power/mem_sleep 2>&1) pm_test=$(cat /sys/power/pm_test 2>&1)" >> $AUTO_LOG
- echo "PMCOUNT_BEFORE=$(dmesg | grep -c 'PM: suspend entry')" >> $AUTO_LOG
- settings put system screen_off_timeout 30000 >> $AUTO_LOG 2>&1
- settings put global stay_on_while_plugged_in 0 >> $AUTO_LOG 2>&1
- svc power stayon false >> $AUTO_LOG 2>&1
- if [ -e /sys/power/wake_unlock ]; then echo dsh-keepawake > /sys/power/wake_unlock 2>>$AUTO_LOG; echo "wake_unlock rc=$?" >> $AUTO_LOG; fi
- echo "after: screen_off_timeout=$(settings get system screen_off_timeout 2>&1) stay_on=$(settings get global stay_on_while_plugged_in 2>&1) wake_lock=$(cat /sys/power/wake_lock 2>&1)" >> $AUTO_LOG
- echo 0 > /sys/class/rtc/rtc1/wakealarm 2>>$AUTO_LOG
- echo $(( $(date +%s) + 70 )) > /sys/class/rtc/rtc1/wakealarm 2>>$AUTO_LOG
- echo "rtc1 wakealarm=$(cat /sys/class/rtc/rtc1/wakealarm 2>&1)" >> $AUTO_LOG
- echo "=== allow screen off (screen_off_timeout=30000), wait 70s ===" >> $AUTO_LOG
- sync
- t0=$(date +%s)
- sleep 70
- t1=$(date +%s)
- echo "after wait: elapsed=$((t1-t0))s at $(date) PMCOUNT_AFTER1=$(dmesg | grep -c 'PM: suspend entry')" >> $AUTO_LOG
- dmesg | grep -iE "PM:|suspend|s2idle|wakeup|dpm|fail|error" | tail -50 >> $AUTO_LOG 2>&1
- timeout 20 dumpsys power 2>/dev/null | grep -E 'mWakefulness=|mWakefulnessChanging=|mWakeLockSummary=|mStayOn=' | tail -8 >> $AUTO_LOG
- if [ "$(dmesg | grep -c 'PM: suspend entry')" -le "$(grep '^PMCOUNT_BEFORE=' $AUTO_LOG | cut -d= -f2)" ]; then
-   echo "no suspend after 70s -> force input keyevent 223 (KEYCODE_SLEEP)" >> $AUTO_LOG
-   echo 0 > /sys/class/rtc/rtc1/wakealarm 2>>$AUTO_LOG
-   echo $(( $(date +%s) + 30 )) > /sys/class/rtc/rtc1/wakealarm 2>>$AUTO_LOG
-   input keyevent 223 >> $AUTO_LOG 2>&1
-   echo "input keyevent 223 rc=$?" >> $AUTO_LOG
-   sleep 30
-   echo "after force: PMCOUNT_AFTER2=$(dmesg | grep -c 'PM: suspend entry')" >> $AUTO_LOG
-   dmesg | grep -iE "PM:|suspend|s2idle|wakeup|dpm|fail|error" | tail -50 >> $AUTO_LOG 2>&1
-   timeout 20 dumpsys power 2>/dev/null | grep -E 'mWakefulness=|mWakefulnessChanging=|mWakeLockSummary=|mStayOn=' | tail -8 >> $AUTO_LOG
- fi
- echo "PMCOUNT_END=$(dmesg | grep -c 'PM: suspend entry')" >> $AUTO_LOG
- echo "state_end: wakeup_count=$(cat /sys/power/wakeup_count 2>&1) pm_test=$(cat /sys/power/pm_test 2>&1)" >> $AUTO_LOG
- echo "=== restore: keep screen always on ===" >> $AUTO_LOG
- settings put system screen_off_timeout 2147483647 >> $AUTO_LOG 2>&1
- settings put global stay_on_while_plugged_in 7 >> $AUTO_LOG 2>&1
- svc power stayon true >> $AUTO_LOG 2>&1
- echo dsh-keepawake > /sys/power/wake_lock 2>>$AUTO_LOG
- echo "restored: screen_off_timeout=$(settings get system screen_off_timeout 2>&1) stay_on=$(settings get global stay_on_while_plugged_in 2>&1) wake_lock=$(cat /sys/power/wake_lock 2>&1)" >> $AUTO_LOG
- echo "===== sd182 autosuspend end $(date) =====" >> $AUTO_LOG
+# sd183: C-stage wrap — daily-use standby.  The test loop is gone: this block is a
+# lightweight, read-only receipt only.  Real config: early-init mem_sleep + one-time
+# 60s screen timeout in patch-skip-suw.py.  NEVER write /sys/power/* state here.
+STANDBY_LOG=$CARD/DEBUG/live-standby-state.txt
+ {
+  echo "===== sd183 standby state $(date) ====="
+  echo "mem_sleep=$(cat /sys/power/mem_sleep 2>&1)"
+  echo "pm_test=$(cat /sys/power/pm_test 2>&1)"
+  echo "pm_debug_messages=$(cat /sys/power/pm_debug_messages 2>&1)"
+  echo "wakeup_count=$(cat /sys/power/wakeup_count 2>&1)"
+  echo "suspend_entry_count=$(dmesg | grep -c 'PM: suspend entry')"
+  echo "suspend_to_idle_count=$(dmesg | grep -c 'PM: suspend-to-idle')"
+  echo "screen_off_timeout=$(settings get system screen_off_timeout 2>&1)"
+  echo "stay_on_while_plugged_in=$(settings get global stay_on_while_plugged_in 2>&1)"
+  echo "dsh_screen_timeout_init=$(settings get global dsh_screen_timeout_init 2>&1)"
+  echo "--- recent PM lines ---"
+  dmesg | grep -iE 'PM: suspend|suspend-to-idle|Triggering wakeup' | tail -30
+ } > $STANDBY_LOG 2>>$LOG
  sync
 sync
 echo "snapshot: diag-audio-pm $(wc -c < $CARD/DEBUG/diag-audio-pm.log 2>/dev/null) bytes" >> $LOG
