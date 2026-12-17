@@ -42,3 +42,11 @@
    - 某次 `returned rc=0` → 完成一次 s2idle 往返，看 dmesg `PM: suspend exit`。
    - 6 次都 `rc=1` 且 dmesg 都 `alarmtimer ... -16` → 读 `timer-list-try-*.txt` / fdinfo 定位常驻 alarmtimer。
 3. 其余文档：`docs/PM-S2IDLE-RETRY-sd181.md`（方案）、`docs/PM-WIFI-ISOLATION-sd180.md`（上一轮结果）。
+
+## 回来后验收结果（2026-12-17 12:17，boot 2c24b0f5）
+
+**sd181 成功，第一次就完整走通 s2idle。** `stage C try 1` 04:00:03→04:00:32 `rc=0 elapsed=28s`、`C_OK=1`；
+dmesg `PM: suspend-to-idle` → 26.85s 后 `PM: Triggering wakeup from IRQ 25` → `resume from suspend-to-idle` → `suspend exit`；
+`suspend_stats` 无失败。sd180 的 alarmtimer -16 未复现，rtc1 `wakealarm=yes`。
+C 阶段核心目标「能进 s2idle、能唤醒」达成。未测：Android SystemSuspend 自动触发（screen_off_timeout/常亮仍开着）、
+重复性压力。下一步建议：恢复自动息屏（screen_off_timeout=30000 等）看 SystemSuspend 能否触发。

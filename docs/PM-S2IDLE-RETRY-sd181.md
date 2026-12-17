@@ -43,3 +43,17 @@
   `391e0d6b0267861d65f4cbd2af1cc3927a3cfc99e656d11efd0ceccab2bf2c5c`
 - `stage-sd181/{initrd.img,SHA256SUMS.txt,flash-sd181.ps1}`；G: 只写 `G:\initrd.img`（之前 `a42eebc3…` → `a5de4dd6…`），
   `G:\Image` 保持 `cf979f79…`，未动 super.img；已 eject。
+
+## 上机实测（boot 2c24b0f5，2026-12-17 12:17 收到）——**成功，第一次就进 s2idle 并唤醒**
+
+- `ran-2c24b0f5.txt`: `stage 8: init.android xok=1 size=2217720` → sd181；pm log 04:00:02 → 04:00:35 GMT（87 行）。
+- `wakeup_count_start=2260`；rtc: `/sys/class/rtc/rtc0` pcf8563 wakealarm=no、`/sys/class/rtc/rtc1` sun6i-rtc wakealarm=**yes**；
+  fdinfo 见 health@2.1-serv clockid9 (it_value 140.7s, interval 600s)、system_server clockid9 (88.8s) 等（无 <2s alarm）。
+- **`stage C try 1`: 04:00:03 start → 04:00:32 `returned rc=0 elapsed=28s` → `STAGE C try 1: RETURNED rc=0` → `STAGE C RETRY result: C_OK=1`**（只跑 1 次就 break，没到重试）。
+- dmesg 全链路：487.326 `PM: suspend entry (s2idle)` → devices complete 230.182ms → late 2.784ms → noirq 2.176ms →
+  **487.638 `PM: suspend-to-idle` → 514.486 `PM: Triggering wakeup from IRQ 25` → 514.491 `PM: resume from suspend-to-idle`**
+  → resume devices 1116.428ms → 515.717 `PM: suspend exit`。`suspend_stats: last_failed_dev= last_failed_errno=0 last_failed_step=`。
+- **判读**：这是第一次完整走通 `s2idle_loop` 并成功返回（挂起约 26.85s 后被 IRQ25 唤醒，时机与用户按提示按电源键一致）。
+  sd180 的 alarmtimer -16 没有再出现（fresh boot 不经过 Stage A/B；确属瞬时相位条件）。**C 阶段核心目标「能进 s2idle、能被唤醒」达成**。
+- 未做：还没有测 Android SystemSuspend 自己触发的路径（screen_off_timeout=MAX、stayon/wake_lock 还在）；还没做重复性压力。
+  下一步可试恢复自动息屏（`settings put system screen_off_timeout 30000` 等）看 SystemSuspend 是否也能进；以及用 rtc1/wakealarm 做自动唤醒。
