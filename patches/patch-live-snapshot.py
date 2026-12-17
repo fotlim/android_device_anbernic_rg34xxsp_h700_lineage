@@ -475,80 +475,52 @@ timeout 12 dumpsys power > $CARD/DEBUG/live-power-late.txt 2>&1
   echo "===== window policy wakefulness ====="
   timeout 12 dumpsys window policy 2>/dev/null | grep -E 'mAwake|mScreenOn|mSystemBooted|mShowingBootMessages|mKeyguardDrawComplete|mWindowManagerDrawComplete'
 } > $CARD/DEBUG/live-bootwin-late.txt 2>&1
-# sd181: Stage C retry after sd180's only blocker was alarmtimer -16 (<2s early wake).
-# sd180 already showed 4/4 devices pass and WiFi excluded.  Do not rerun A/B.
-PMTEST_LOG=$CARD/DEBUG/pm-bisect.log
- echo "===== sd181 s2idle-retry start $(date) =====" > $PMTEST_LOG
- echo "screen_off_timeout=$(settings get system screen_off_timeout 2>&1)" >> $PMTEST_LOG
- echo 1 > /sys/power/pm_debug_messages 2>>$PMTEST_LOG
- echo s2idle > /sys/power/mem_sleep 2>>$PMTEST_LOG
- echo none > /sys/power/pm_test 2>>$PMTEST_LOG
- echo "fixed pm_debug_messages=$(cat /sys/power/pm_debug_messages 2>&1) mem_sleep=$(cat /sys/power/mem_sleep 2>&1) pm_test=$(cat /sys/power/pm_test 2>&1)" >> $PMTEST_LOG
- echo "wakeup_count_start=$(cat /sys/power/wakeup_count 2>&1)" >> $PMTEST_LOG
- ls -l /sys/class/rtc >> $PMTEST_LOG 2>&1
- for r in /sys/class/rtc/rtc*; do
-   [ -d "$r" ] || continue
-   if [ -e "$r/wakealarm" ]; then wa=yes; else wa=no; fi
-   echo "rtc dir: $r name=$(cat $r/name 2>&1) wakealarm=$wa" >> $PMTEST_LOG
- done
- timeout 20 dumpsys alarm > $CARD/DEBUG/live-alarm-dump.txt 2>&1
- if [ -f /proc/timer_list ]; then
-   cat /proc/timer_list > $CARD/DEBUG/timer-list-before.txt 2>&1
-   grep -iE 'alarm' /proc/timer_list | head -30 >> $PMTEST_LOG 2>&1
- else
-   echo "no /proc/timer_list" >> $PMTEST_LOG
- fi
- echo "--- alarmtimer/clock fdinfo probe ---" >> $PMTEST_LOG
- grep -lE '^clockid: (8|9)$' /proc/[0-9]*/fdinfo/* 2>/dev/null | head -30 | while read f; do
-   p=${f%/fdinfo/*}
-   echo "timerfd alarm: $f comm=$(cat $p/comm 2>/dev/null)" >> $PMTEST_LOG
-   grep -E '^clockid:|^it_value:|^it_interval:' "$f" >> $PMTEST_LOG 2>&1
- done
- mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
- if [ -d /sys/kernel/debug/tracing/events/alarmtimer ]; then
-   echo 1 > /sys/kernel/debug/tracing/events/alarmtimer/enable 2>>$PMTEST_LOG
-   echo > /sys/kernel/debug/tracing/trace 2>>$PMTEST_LOG
-   echo "alarmtimer trace enabled" >> $PMTEST_LOG
- else
-   echo "alarmtimer tracefs absent" >> $PMTEST_LOG
- fi
- echo "===== STAGE C retry loop: pm_test=none, up to 6 attempts =====" >> $PMTEST_LOG
+# sd182: end-to-end auto-suspend test: release the keep-awake bypass and let
+# Android SystemSuspend drive s2idle by normal screen-off (no manual echo freeze).
+AUTO_LOG=$CARD/DEBUG/pm-autosuspend.log
+ echo "===== sd182 autosuspend start $(date) =====" > $AUTO_LOG
+ echo "before: screen_off_timeout=$(settings get system screen_off_timeout 2>&1) stay_on=$(settings get global stay_on_while_plugged_in 2>&1) wake_lock=$(cat /sys/power/wake_lock 2>&1)" >> $AUTO_LOG
+ echo 1 > /sys/power/pm_debug_messages 2>>$AUTO_LOG
+ echo s2idle > /sys/power/mem_sleep 2>>$AUTO_LOG
+ echo none > /sys/power/pm_test 2>>$AUTO_LOG
+ echo "fixed: pm_debug_messages=$(cat /sys/power/pm_debug_messages 2>&1) mem_sleep=$(cat /sys/power/mem_sleep 2>&1) pm_test=$(cat /sys/power/pm_test 2>&1)" >> $AUTO_LOG
+ echo "PMCOUNT_BEFORE=$(dmesg | grep -c 'PM: suspend entry')" >> $AUTO_LOG
+ settings put system screen_off_timeout 30000 >> $AUTO_LOG 2>&1
+ settings put global stay_on_while_plugged_in 0 >> $AUTO_LOG 2>&1
+ svc power stayon false >> $AUTO_LOG 2>&1
+ if [ -e /sys/power/wake_unlock ]; then echo dsh-keepawake > /sys/power/wake_unlock 2>>$AUTO_LOG; echo "wake_unlock rc=$?" >> $AUTO_LOG; fi
+ echo "after: screen_off_timeout=$(settings get system screen_off_timeout 2>&1) stay_on=$(settings get global stay_on_while_plugged_in 2>&1) wake_lock=$(cat /sys/power/wake_lock 2>&1)" >> $AUTO_LOG
+ echo 0 > /sys/class/rtc/rtc1/wakealarm 2>>$AUTO_LOG
+ echo $(( $(date +%s) + 70 )) > /sys/class/rtc/rtc1/wakealarm 2>>$AUTO_LOG
+ echo "rtc1 wakealarm=$(cat /sys/class/rtc/rtc1/wakealarm 2>&1)" >> $AUTO_LOG
+ echo "=== allow screen off (screen_off_timeout=30000), wait 70s ===" >> $AUTO_LOG
  sync
- C_OK=0
- for i in 1 2 3 4 5 6; do
-   echo "=== stage C try $i: start $(date) ===" >> $PMTEST_LOG
-   echo "wakeup_count_before=$(cat /sys/power/wakeup_count 2>&1)" >> $PMTEST_LOG
-   if [ -f /proc/timer_list ]; then cat /proc/timer_list > $CARD/DEBUG/timer-list-try-$i.txt 2>&1; fi
-   dmesg | grep -iE "PM:|alarmtimer|suspend|dpm|fail|error" | tail -20 >> $PMTEST_LOG 2>&1
-   echo "=== stage C try $i: echo freeze > /sys/power/state ===" >> $PMTEST_LOG
-   sync
-   t0=$(date +%s)
-   echo freeze > /sys/power/state 2>>$PMTEST_LOG
-   rc=$?
-   t1=$(date +%s)
-   echo "=== stage C try $i: returned rc=$rc elapsed=$((t1-t0))s at $(date) ===" >> $PMTEST_LOG
-   dmesg | grep -iE "PM:|alarmtimer|suspend|dpm|fail|error" | tail -30 >> $PMTEST_LOG 2>&1
-   echo "wakeup_count_after=$(cat /sys/power/wakeup_count 2>&1) pm_test=$(cat /sys/power/pm_test 2>&1)" >> $PMTEST_LOG
-   echo "suspend_stats: last_failed_dev=$(cat /sys/power/suspend_stats/last_failed_dev 2>&1) last_failed_errno=$(cat /sys/power/suspend_stats/last_failed_errno 2>&1) last_failed_step=$(cat /sys/power/suspend_stats/last_failed_step 2>&1)" >> $PMTEST_LOG
-   grep alarmtimer /sys/kernel/debug/wakeup_sources 2>/dev/null | tail -5 >> $PMTEST_LOG
-   sync
-   if [ "$rc" -eq 0 ]; then C_OK=1; echo "STAGE C try $i: RETURNED rc=0 -> suspend round-trip happened" >> $PMTEST_LOG; break; fi
-   echo "=== stage C try $i: rc!=0 -> sleep 5, retry ===" >> $PMTEST_LOG
-   sync
-   sleep 5
- done
- echo "STAGE C RETRY result: C_OK=$C_OK" >> $PMTEST_LOG
- if [ -d /sys/kernel/debug/tracing/events/alarmtimer ]; then
-   echo "===== alarmtimer trace tail =====" >> $PMTEST_LOG
-   tail -40 /sys/kernel/debug/tracing/trace >> $PMTEST_LOG 2>&1
-   echo 0 > /sys/kernel/debug/tracing/events/alarmtimer/enable 2>/dev/null
+ t0=$(date +%s)
+ sleep 70
+ t1=$(date +%s)
+ echo "after wait: elapsed=$((t1-t0))s at $(date) PMCOUNT_AFTER1=$(dmesg | grep -c 'PM: suspend entry')" >> $AUTO_LOG
+ dmesg | grep -iE "PM:|suspend|s2idle|wakeup|dpm|fail|error" | tail -50 >> $AUTO_LOG 2>&1
+ timeout 20 dumpsys power 2>/dev/null | grep -E 'mWakefulness=|mWakefulnessChanging=|mWakeLockSummary=|mStayOn=' | tail -8 >> $AUTO_LOG
+ if [ "$(dmesg | grep -c 'PM: suspend entry')" -le "$(grep '^PMCOUNT_BEFORE=' $AUTO_LOG | cut -d= -f2)" ]; then
+   echo "no suspend after 70s -> force input keyevent 223 (KEYCODE_SLEEP)" >> $AUTO_LOG
+   echo 0 > /sys/class/rtc/rtc1/wakealarm 2>>$AUTO_LOG
+   echo $(( $(date +%s) + 30 )) > /sys/class/rtc/rtc1/wakealarm 2>>$AUTO_LOG
+   input keyevent 223 >> $AUTO_LOG 2>&1
+   echo "input keyevent 223 rc=$?" >> $AUTO_LOG
+   sleep 30
+   echo "after force: PMCOUNT_AFTER2=$(dmesg | grep -c 'PM: suspend entry')" >> $AUTO_LOG
+   dmesg | grep -iE "PM:|suspend|s2idle|wakeup|dpm|fail|error" | tail -50 >> $AUTO_LOG 2>&1
+   timeout 20 dumpsys power 2>/dev/null | grep -E 'mWakefulness=|mWakefulnessChanging=|mWakeLockSummary=|mStayOn=' | tail -8 >> $AUTO_LOG
  fi
- echo none > /sys/power/pm_test 2>>$PMTEST_LOG
- settings put system screen_off_timeout 2147483647 >> $PMTEST_LOG 2>&1
- settings put global stay_on_while_plugged_in 7 >> $PMTEST_LOG 2>&1
- svc power stayon true >> $PMTEST_LOG 2>&1
- echo "restored pm_test=$(cat /sys/power/pm_test 2>&1) screen_off_timeout=$(settings get system screen_off_timeout 2>&1)" >> $PMTEST_LOG
- echo "===== sd181 s2idle-retry end $(date) =====" >> $PMTEST_LOG
+ echo "PMCOUNT_END=$(dmesg | grep -c 'PM: suspend entry')" >> $AUTO_LOG
+ echo "state_end: wakeup_count=$(cat /sys/power/wakeup_count 2>&1) pm_test=$(cat /sys/power/pm_test 2>&1)" >> $AUTO_LOG
+ echo "=== restore: keep screen always on ===" >> $AUTO_LOG
+ settings put system screen_off_timeout 2147483647 >> $AUTO_LOG 2>&1
+ settings put global stay_on_while_plugged_in 7 >> $AUTO_LOG 2>&1
+ svc power stayon true >> $AUTO_LOG 2>&1
+ echo dsh-keepawake > /sys/power/wake_lock 2>>$AUTO_LOG
+ echo "restored: screen_off_timeout=$(settings get system screen_off_timeout 2>&1) stay_on=$(settings get global stay_on_while_plugged_in 2>&1) wake_lock=$(cat /sys/power/wake_lock 2>&1)" >> $AUTO_LOG
+ echo "===== sd182 autosuspend end $(date) =====" >> $AUTO_LOG
  sync
 sync
 echo "snapshot: diag-audio-pm $(wc -c < $CARD/DEBUG/diag-audio-pm.log 2>/dev/null) bytes" >> $LOG
