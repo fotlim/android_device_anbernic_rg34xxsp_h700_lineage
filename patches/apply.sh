@@ -38,6 +38,16 @@ for p in patch-mount-data-rc.py patch-framework-logs-rc.py \
 		python3 "$HERE/$p" || { echo "$p: FAILED"; exit 1; }
 	fi
 done
+# sd185-b2: the three Settings Java patches must be in the source tree before
+# the first-stage Settings block is removed.  Re-assert them every chain run
+# (all three scripts are idempotent and exit 0 when already applied).
+for p in patch-settings-video-anr.py patch-settings-tether-anr.py patch-settings-webview-npe.py; do
+	python3 "$HERE/$p" || { echo "$p: FAILED"; exit 1; }
+done
+
+# sd185-b2: after the legacy chain, strip the blocks whose assets are now
+# normal device-tree inputs (Settings/Mesa/framework-res + B1 static files).
+python3 "$HERE/patch-b2-clean.py" || { echo "patch-b2-clean.py: FAILED"; exit 1; }
 
 cd "$TREE/external/minigbm"
 if grep -q 'backend_sun4i' drv.c; then

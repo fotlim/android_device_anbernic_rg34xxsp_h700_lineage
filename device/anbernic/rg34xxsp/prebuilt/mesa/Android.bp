@@ -1,0 +1,72 @@
+// B2 (sd185-b2): Mesa 23.3.6 prebuilt libraries, formerly first-stage
+// vendor-overlay/mesa_*.so.  All six are 64-bit only; exact original stems are
+// kept because gralloc/EGL load them by those names.
+//
+// check_elf_files:false + strip none are mandatory: these binaries were built
+// with a separate NDK toolchain and carry debug info; do not let Soong inspect
+// or re-strip them (the original bytes and behaviour must be bit-identical).
+cc_prebuilt_library_shared {
+    name: "mesa_prebuilt_libEGL_swiftshader",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["libEGL_swiftshader.so"],
+    stem: "libEGL_swiftshader",
+    relative_install_path: "egl",
+    check_elf_files: false,
+    strip: { none: true },
+}
+
+cc_prebuilt_library_shared {
+    name: "mesa_prebuilt_libGLESv2_swiftshader",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["libGLESv2_swiftshader.so"],
+    stem: "libGLESv2_swiftshader",
+    relative_install_path: "egl",
+    check_elf_files: false,
+    strip: { none: true },
+}
+
+cc_prebuilt_library_shared {
+    name: "mesa_prebuilt_panfrost_dri",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["panfrost_dri.so"],
+    stem: "panfrost_dri",
+    relative_install_path: "hw",
+    check_elf_files: false,
+    strip: { none: true },
+}
+
+cc_prebuilt_library_shared {
+    name: "mesa_prebuilt_libglapi",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["libglapi.so"],
+    stem: "libglapi",
+    relative_install_path: "hw",
+    check_elf_files: false,
+    strip: { none: true },
+}
+
+cc_prebuilt_library_shared {
+    name: "mesa_prebuilt_libcxx_shared",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["libc++_shared.so"],
+    stem: "libc++_shared",
+    relative_install_path: "hw",
+    check_elf_files: false,
+    strip: { none: true },
+}
+
+cc_prebuilt_library_shared {
+    name: "mesa_prebuilt_libdrm",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["libdrm.so"],
+    stem: "libdrm",
+    relative_install_path: "hw",
+    check_elf_files: false,
+    strip: { none: true },
+}
