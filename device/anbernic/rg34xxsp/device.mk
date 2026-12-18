@@ -265,14 +265,14 @@ TARGET_RECOVERY_UI_MARGIN_HEIGHT := 56
 # B3 native init (sd188-b3): first-stage publish files moved to the device tree.
 # ---------------------------------------------------------------------------
 PRODUCT_COPY_FILES += \
+    $(DEVICE_PATH)/fstab.rg34xxsp:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.rg34xxsp \
+    $(DEVICE_PATH)/etc/public.libraries.txt:$(TARGET_COPY_OUT_SYSTEM)/etc/public.libraries.txt \
     $(DEVICE_PATH)/init/99-mount-data.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/99-mount-data.rc \
     $(DEVICE_PATH)/init/98-framework-logs.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/98-framework-logs.rc \
     $(DEVICE_PATH)/init/97-graphics-device.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/97-graphics-device.rc \
-    $(DEVICE_PATH)/init/96-system-fix.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/96-system-fix.rc \
     $(DEVICE_PATH)/init/92-systemserver-classpath.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/92-systemserver-classpath.rc \
     $(DEVICE_PATH)/init/dsh-wifi-conf.sh:$(TARGET_COPY_OUT_VENDOR)/bin/dsh-wifi-conf.sh \
     $(DEVICE_PATH)/init/94-dsh-wifi-conf.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/94-dsh-wifi-conf.rc \
     $(DEVICE_PATH)/init/96-mesa.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/96-mesa.rc \
     $(DEVICE_PATH)/init/dsh-skip-suw.sh:$(TARGET_COPY_OUT_VENDOR)/bin/dsh-skip-suw.sh \
-    $(DEVICE_PATH)/init/93-dsh-skip-suw.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/93-dsh-skip-suw.rc \
-    $(DEVICE_PATH)/init/fix-public-libs.sh:$(TARGET_COPY_OUT_VENDOR)/bin/fix-public-libs.sh
+    $(DEVICE_PATH)/init/93-dsh-skip-suw.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/93-dsh-skip-suw.rc 

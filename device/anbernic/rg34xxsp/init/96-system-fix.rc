@@ -1,2 +1,0 @@
-on early-init
-    exec - root root -- /system/bin/sh /metadata/dsh/fix-public-libs.sh

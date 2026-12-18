@@ -1,4 +1,4 @@
-service dsh-wifi-conf /system/bin/sh /metadata/dsh/wifi-conf.sh
+service dsh-wifi-conf /system/bin/sh /vendor/bin/dsh-wifi-conf.sh
     class core
     user root
     group root wifi

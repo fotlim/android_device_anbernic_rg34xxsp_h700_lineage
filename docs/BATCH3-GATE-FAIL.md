@@ -22,3 +22,13 @@
 - 修复：改这三条 rc 的脚本路径到 `/vendor/bin/*.sh`（或将其装入 rc 引用的位置）；补 fstab 与 public.libraries 的 in-tree 落地；再复检。
 
 **写卡中止：未调用 p4 写、未覆盖 initrd、未 Eject；G 盘原样。**
+
+---
+
+## 19:05–20:30 复修（全部 PASS，随后写卡）
+
+- 根因确认：boot.scr 的 cmdline 有 `androidboot.hardware=rg34xxsp`，**没有** `androidboot.force_normal_boot`；Android 11 `GetFstabPath()` 依次找 `/odm/etc/fstab.<suffix>`、`/vendor/etc/fstab.<suffix>`、`/fstab.<suffix>` → 启动时要 `/fstab.rg34xxsp`（且首阶段挂载后 vendor 也须有 `/vendor/etc/fstab.rg34xxsp`）。
+- 修复1：`tools/install-initrd.sh` 的 ADD 里加 `FSTAB=/root/initramfs-embed/fstab.rg34xxsp` → `/fstab.rg34xxsp:0644` 与 `/first_stage_ramdisk/fstab.rg34xxsp:0644` 双路径；device.mk 加 `fstab.rg34xxsp -> $(TARGET_COPY_OUT_VENDOR)/etc/fstab.rg34xxsp`。
+- 修复2：93/94 rc 的脚本路径改 `/vendor/bin/dsh-skip-suw.sh`、`/vendor/bin/dsh-wifi-conf.sh`；删除 96-system-fix.rc + fix-public-libs.sh（其写 /system、/vendor 的静态动作改由编译期落盘）；device.mk 加 `etc/public.libraries.txt -> $(TARGET_COPY_OUT_SYSTEM)/etc/public.libraries.txt`。
+- 复检 PASS（20:25）：initrd `cpio -tv | grep fstab` 两行 `-rw-r--r-- ... fstab.rg34xxsp`（root + first_stage_ramdisk），1904 B，sha b268843e… == out/vendor/etc/fstab.rg34xxsp; `grep -rn '/metadata/dsh' out/{system,vendor}/etc/init` = 0 条; public.libraries.txt 34c43bf7… 在 out/system/etc 存在; 全部引用路径 OK。
+- 新 stage-sd188-b3（修后）：super.img 1,344,256,720 B sha 453ae91830136ac0920db2ba551e6045297c8a991e191f2f91e3c8dcb7a200c0；super.raw.img 4,294,967,296 B sha c3e653d2bdb7bde4ab71f27dcdf7cd7367abd956dbe9a4076fb3984f8b479c2f；initrd.img 1,906,353 B sha 19cc620ddc9ac20449e5a14b75d6d9e13b4e2d29f5226ec64b90ca0024d335b9。

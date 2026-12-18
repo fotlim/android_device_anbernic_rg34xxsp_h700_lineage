@@ -1,5 +1,5 @@
 # class core: late_start waits for vold.decrypt, which this device never reaches.
-service dsh-skip-suw /system/bin/sh /metadata/dsh/dsh-skip-suw.sh
+service dsh-skip-suw /system/bin/sh /vendor/bin/dsh-skip-suw.sh
     class core
     oneshot
     user root
