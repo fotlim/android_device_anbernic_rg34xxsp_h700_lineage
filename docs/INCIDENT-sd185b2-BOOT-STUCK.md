@@ -21,3 +21,9 @@ boot 到 Android 框架早期后失败：`system_server` 启动中途停住 → 
 2. 优先回滚到 sd184 好版本：把 `F:\rg34xxsp\rg34xxsp-sd-256.img` 的 p4（sha 2ab468f4…）写回 G 的 p4 + `backup-sd184-good/initrd.img` (c91cacde…)（Image 没改）；即 C 阶段完好的 sd184。
 3. 或（需用户同意动 userdata）尝试清 /data 的 dalvik-cache/boot-image 后冷启，确认是否旧 data 缓存导致。
 4. 确认后，B2 根因修（可能新 system 的 bootclasspath/odex 与旧 data 的迁移逻辑）再决定是否重出 super。
+
+## 12-18 12:22 已按用户同意清缓存并回写
+- 读 p5 userdata 4,004,494,336 B -> F:\rg34xxsp\userdata_p5_work.img（备份 userdata_p5_work_before.img）。
+- debugfs 通过 40 条 rm：/dalvik-cache/arm64 24 个 dex/vdex + /resource-cache 16 个 idmap；无独立 boot-image 文件。
+- 整段 4,004,494,336 B 原偏移写回 PhysicalDrive3 p5，Write-VolumeCache+Eject（G gone）。等用户插卡冷启验证。
+
