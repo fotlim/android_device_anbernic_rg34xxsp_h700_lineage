@@ -60,3 +60,8 @@
 - 12:22 清的 dalvik-cache/idmap 不是死因（清了也好）；sd185-b2 的 Dex checksum 噪声
   与 zygote 无关，不再深入。
 - sd185-b2 旧 stage（`0ccada95…`）作废，不要再用。回滚仍是 sd184 备份。
+
+---
+
+13:42 上机回执：`ran-27c4cd72` 确认 EGL 修复生效（无 zygote SIGABRT / EGL abort），
+进入 system_server 后卡在 phase 550（WifiManager null）→ 见 `BATCH2C-FIX-REPORT.md`（sd187-b2c）。

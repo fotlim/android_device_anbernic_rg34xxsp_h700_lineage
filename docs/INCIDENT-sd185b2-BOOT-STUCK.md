@@ -46,3 +46,20 @@ boot 到 Android 框架早期后失败：`system_server` 启动中途停住 → 
   读回 sha 一致、block compare 全等，Write-VolumeCache → Eject → G gone。等用户插卡冷启。
   详见 `docs/BATCH2B-FIX-REPORT.md`。
 
+## 12-18 13:42–14:06 第二轮：FEATURE_WIFI 丢失 → sd187-b2c
+
+- sd186-b2b 上机（`ran-27c4cd72`）：32-bit EGL 修好了（无 zygote SIGABRT / 无 EGL abort），
+  但 system_server 反复在 boot phase 550 死: after27 logcat
+  `SystemServiceRegistry: No service published for: wifi` → `Manager wrapper not available: wifi`
+  → `RuntimeException: Failed to boot service ...ProfileManagerService ... phase 550` →
+  `NullPointerException ... WifiManager.getConnectionInfo() ... ProfileTriggerHelper.getActiveSSID(:192)`。
+  日志无 `SystemServerTiming: StartWifi` → hasSystemFeature(FEATURE_WIFI)=false。
+- 根因：B1 的 `permissions/android.hardware.wifi.xml` 抄的是 sd79 中间态（无 feature 的注释）；
+  sd184 靠 first-stage 的 sd80 修正 `kWifiFeatureXml` + PublishTextFile 覆盖才为 true。
+  B2 `patch-b2-clean.py` 删掉该 PublishTextFile 与常量 → 陈旧 device-tree 文件生效 → 无 WifiService。
+- 修复：`device/.../permissions/android.hardware.wifi.xml` 改回 sd80 内容（feature wifi +
+  wifi.direct）。m systemimage 01:00 → m superimage 00:40 → stage-sd187-b2c：
+  super.img 1,344,285,392 B sha `7af5d668…`、super.raw sha `4c960aec…`、initrd 同。
+  已写 p4（218.2 s）、读回一致、block compare 全等，Write-VolumeCache → Eject → G gone。
+  详见 `docs/BATCH2C-FIX-REPORT.md`。
+
