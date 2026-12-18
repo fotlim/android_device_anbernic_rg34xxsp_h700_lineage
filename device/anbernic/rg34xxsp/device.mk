@@ -275,4 +275,11 @@ PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/init/94-dsh-wifi-conf.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/94-dsh-wifi-conf.rc \
     $(DEVICE_PATH)/init/96-mesa.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/96-mesa.rc \
     $(DEVICE_PATH)/init/dsh-skip-suw.sh:$(TARGET_COPY_OUT_VENDOR)/bin/dsh-skip-suw.sh \
-    $(DEVICE_PATH)/init/93-dsh-skip-suw.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/93-dsh-skip-suw.rc 
+    $(DEVICE_PATH)/init/93-dsh-skip-suw.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/93-dsh-skip-suw.rc  \
+    $(DEVICE_PATH)/prebuilt/restored/memtrack.default.so:$(TARGET_COPY_OUT_VENDOR)/lib64/hw/memtrack.default.so \
+    $(DEVICE_PATH)/prebuilt/restored/android.software.app_widgets.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/android.software.app_widgets.xml
+
+# B3 gap-fix (sd189): composer 2.1 service was only ever provided by first-stage copy.
+PRODUCT_PACKAGES += android.hardware.graphics.composer@2.1-service
+
+PRODUCT_PACKAGES += drmserver
