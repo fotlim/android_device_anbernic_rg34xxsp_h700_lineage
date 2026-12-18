@@ -1,0 +1,60 @@
+# sd62: SYSTEMSERVERCLASSPATH has to be set, or system_server never starts.
+#
+# This tree's init.environ.rc is generated with an EMPTY SYSTEMSERVERCLASSPATH
+# (out/target/product/rg34xxsp/root/init.environ.rc, line 15). The device tree
+# never inherits build/make/target/product/media_system.mk, which is the only
+# file that sets PRODUCT_SYSTEM_SERVER_JARS, so the substitution had nothing to
+# fill in. ZygoteInit.handleSystemServerProcess() therefore kept the boot
+# class loader, and boot 07973417 died inside every fork with
+#
+#   java.lang.RuntimeException: Missing class when invoking static main
+#       com.android.server.SystemServer
+#   Caused by: ClassNotFoundException: com.android.server.SystemServer
+#
+# Everything before that looked healthy -- zygote finished preload in 6.3 s and
+# callers saw no crash buffer at all, because this is a Java exception in the
+# forked child, not an abort.
+#
+# The jars are media_system.mk's list minus ethernet-service.jar, which this
+# image does not build, followed by PRODUCT_UPDATABLE_SYSTEM_SERVER_JARS:
+# the two jars inside the permission and ipsec APEXes. Leaving those out cost
+# boot 725bd093 a different crash in the same place:
+#
+#   *** FATAL EXCEPTION IN SYSTEM PROCESS: main
+#   java.lang.NoClassDefFoundError: Failed resolution of:
+#       Lcom/android/permission/persistence/RuntimePermissionsPersistence;
+#     at com.android.server.pm.Settings$RuntimePermissionPersistence.<init>
+#     at com.android.server.pm.PackageManagerService.<init>
+#   Caused by: ClassNotFoundException:
+#       com.android.permission.persistence.RuntimePermissionsPersistence
+#
+# Both paths were read out of the built apex payloads with debugfs, not
+# guessed: /apex/com.android.permission/javalib/service-permission.jar (13,778 B)
+# and /apex/com.android.ipsec/javalib/android.net.ipsec.ike.jar (455,181 B).
+# Every "on early-init" section runs in parse order, well before zygote, so a
+# vendor rc is enough to bring the value back.
+#
+# Same file, second problem: boot 5a29c962 reached InstallSystemProviders and
+# then died with
+#
+#   CursorWindowAllocationException: Could not allocate CursorWindow
+#     .../settings.db of size 2097152 due to error -2
+#
+# -2 is ENOENT: libcutils fell back to /dev/ashmem<boot_id>, and this kernel
+# (CONFIG_MEMFD_CREATE=y, no ashmem driver) never creates that node. libcutils'
+# memfd path is gated on ro.vndk.version >= 29 (this image already has 30 in
+# vendor/default.prop) AND on sys.use_memfd, which defaults to false. Flip it
+# before system_server allocates its first CursorWindow.
+on early-init
+    export SYSTEMSERVERCLASSPATH /system/framework/org.lineageos.platform.jar:/system/framework/com.android.location.provider.jar:/system/framework/services.jar:/apex/com.android.permission/javalib/service-permission.jar:/apex/com.android.ipsec/javalib/android.net.ipsec.ike.jar
+    # there is no ashmem driver in this kernel; make libcutils use memfd
+    setprop sys.use_memfd true
+
+# ...and set it again, because init.rc:785 does 'setprop sys.use_memfd false'
+# inside 'on post-fs-data', i.e. AFTER early-init (boot 4a8a5a14 still read
+# false at 120 s even though /system/etc/prop.default carried the line: the
+# boot property load and this early-init write both happen before post-fs-data).
+# 'on boot' fires after post-fs-data and long before system_server allocates
+# its first CursorWindow, and libcutils only samples the property per process.
+on boot
+    setprop sys.use_memfd true

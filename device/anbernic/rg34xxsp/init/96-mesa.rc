@@ -1,0 +1,16 @@
+on early-init
+    # sd97: mesa's loader falls back to DEFAULT_DRIVER_DIR=/vendor/lib64/dri,
+    # which cannot exist on the read-only /vendor. It honours this env var
+    # instead (src/egl/drivers/dri2/egl_dri2.c:807).
+    export LIBGL_DRIVERS_PATH /vendor/lib64/hw
+    # sd103: the fbdev console (fb0, sun4i-drmdrmfb) owns the CRTC and holds
+    # the DRM master, so the composer's drmSetMaster() fails with EBUSY
+    # (boot 7bd253be: "Failed to set DRM master on /dev/dri/card1:
+    # Device or resource busy") and every atomic commit is still -EACCES.
+    # Unbinding the vtconsole makes fbdev release the device. Doing it at
+    # early-init means it happens before the composer service starts.
+    write /sys/class/vtconsole/vtcon0/bind 0
+    write /sys/class/vtconsole/vtcon1/bind 0
+    write /sys/class/vtconsole/vtcon2/bind 0
+    write /sys/class/vtconsole/vtcon3/bind 0
+

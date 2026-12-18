@@ -1,0 +1,5 @@
+# published by first-stage init (sd39)
+# The composer opened panfrost's card and died on DRM_CLIENT_CAP_UNIVERSAL_PLANES.
+# The display controller is the only card node on this board now.
+on post-fs-data
+    setprop hwc.drm.device /dev/dri/card1
