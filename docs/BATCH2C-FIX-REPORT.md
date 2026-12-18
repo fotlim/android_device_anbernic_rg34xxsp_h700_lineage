@@ -61,3 +61,15 @@
 - 写：`_b2c_write_p4.ps1` @290,455,552 写 4,294,967,296 B，218.2 s；先 Write-VolumeCache
   再读回 `4c960aec…` MATCH=True、block compare 全等（`_b2c_p4_verify.txt`）。
 - Write-VolumeCache → Eject → G gone。等用户插卡冷启。
+
+---
+
+## 4. 14:44 上机回执：sd187-b2c 成功
+
+- 新 boot `ran-c80c634e.txt` / `kmsg-c80c634e.txt`（06:18–06:21 UTC）。
+- `kmsg-c80c634e.txt:936`：`12-18 06:20:45.121 319 961 I SurfaceFlinger: Boot is finished (89542 ms)`；
+  紧接着 `init: processing action (sys.boot_completed=1)`；06:21:45 `SurfaceFlinger: Setting power mode 0`（屏亮）。
+- 全篇无 `Fatal signal`、无 `zygote` 死亡、无 system_server 崩溃；`received signal` 仅 3 条
+  都是 `idmap2d` 正常 stop（signal 9）。`wpa_supplicant` 正常 start。
+- **sd187-b2c 验收通过：Android 已 boot_completed。**
+

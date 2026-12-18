@@ -63,3 +63,10 @@ boot 到 Android 框架早期后失败：`system_server` 启动中途停住 → 
   已写 p4（218.2 s）、读回一致、block compare 全等，Write-VolumeCache → Eject → G gone。
   详见 `docs/BATCH2C-FIX-REPORT.md`。
 
+## 14:44 上机回执：sd187-b2c 成功，事故关闭
+
+- 新 boot `ran-c80c634e.txt` / `kmsg-c80c634e.txt`。`kmsg:936` `SurfaceFlinger: Boot is finished (89542 ms)`
+  → `init: processing action (sys.boot_completed=1)` → 06:21:45 Setting power mode 0（屏亮）。
+- 全篇无 Fatal signal、无 zygote 死亡、无 system_server 崩溃（received signal 仅 idmap2d 正常 stop）。
+  **sd187-b2c 验收通过，sd185-b2 卡死事故闭环。**
+
