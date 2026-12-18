@@ -32,3 +32,11 @@
 - 修复2：93/94 rc 的脚本路径改 `/vendor/bin/dsh-skip-suw.sh`、`/vendor/bin/dsh-wifi-conf.sh`；删除 96-system-fix.rc + fix-public-libs.sh（其写 /system、/vendor 的静态动作改由编译期落盘）；device.mk 加 `etc/public.libraries.txt -> $(TARGET_COPY_OUT_SYSTEM)/etc/public.libraries.txt`。
 - 复检 PASS（20:25）：initrd `cpio -tv | grep fstab` 两行 `-rw-r--r-- ... fstab.rg34xxsp`（root + first_stage_ramdisk），1904 B，sha b268843e… == out/vendor/etc/fstab.rg34xxsp; `grep -rn '/metadata/dsh' out/{system,vendor}/etc/init` = 0 条; public.libraries.txt 34c43bf7… 在 out/system/etc 存在; 全部引用路径 OK。
 - 新 stage-sd188-b3（修后）：super.img 1,344,256,720 B sha 453ae91830136ac0920db2ba551e6045297c8a991e191f2f91e3c8dcb7a200c0；super.raw.img 4,294,967,296 B sha c3e653d2bdb7bde4ab71f27dcdf7cd7367abd956dbe9a4076fb3984f8b479c2f；initrd.img 1,906,353 B sha 19cc620ddc9ac20449e5a14b75d6d9e13b4e2d29f5226ec64b90ca0024d335b9。
+
+## 21:15 上机（cc58880c）：seccomp 回归 → 修 → 再写卡
+
+- 现象：原生 init 已过 first_stage（fstab 挂载正常），但 `android.hardware.media.omx` / media.codec 的 `android.hardwar` 1s 一次 SIGABRT；栈 libminijail.so `minijail_parse_seccomp_filters_from_fd+170` → libavservices_minijail SetUpMinijailList → `android.hardware.media.omx@1.0-service main+200`。zygote 反复退出→卡 debug 界面。root cause：删掉 fix-public-libs.sh 后没人给 `/system/etc/seccomp_policy/*.policy` 去 `@include` 并加 `memfd_create: 1`（原 sd172-174）——`@include` 解析从只读路径失败，minijail fatal。
+- 修复：把 fix_policies 的等效动作改编译期——`frameworks/av/services/mediacodec/seccomp_policy/*.policy`、`frameworks/av/services/mediaextractor/seccomp_policy/*.policy` 12 个源文件删 `@include` 行并补 `memfd_create: 1`；重编 systemimage→superimage→check-vintf（COMPATIBLE）。
+- 复查：out/system/etc/seccomp_policy 6 个 .policy `@include` 0 条、mediacodec memfd 1 条；其余两查不变 PASS。
+- 新 stage-sd188-b3：super.img sha 19bc0407…（1,344,256,720 B）；super.raw sha 9665e765…（4,294,967,296 B）；initrd 19cc620d…（1,906,353 B）不变。
+- 再写卡：p4 precheck PASS；write 221.5 s；读回 sha 9665e765 MATCH=True block全等；G initrd MATCH=True；Eject G gone。
