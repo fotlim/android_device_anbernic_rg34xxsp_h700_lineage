@@ -68,7 +68,8 @@
 
 - 新 boot `ran-c80c634e.txt` / `kmsg-c80c634e.txt`（06:18–06:21 UTC）。
 - `kmsg-c80c634e.txt:936`：`12-18 06:20:45.121 319 961 I SurfaceFlinger: Boot is finished (89542 ms)`；
-  紧接着 `init: processing action (sys.boot_completed=1)`；06:21:45 `SurfaceFlinger: Setting power mode 0`（屏亮）。
+  紧接着 `init: processing action (sys.boot_completed=1)`；06:21:45 `SurfaceFlinger: Setting power mode 0`
+  —— **更正：power mode 0 = PowerManager.POWER_MODE_OFF，是 boot 后 60 秒 screen_off_timeout 到点自动息屏（不是屏亮）**。
 - 全篇无 `Fatal signal`、无 `zygote` 死亡、无 system_server 崩溃；`received signal` 仅 3 条
   都是 `idmap2d` 正常 stop（signal 9）。`wpa_supplicant` 正常 start。
 - **sd187-b2c 验收通过：Android 已 boot_completed。**

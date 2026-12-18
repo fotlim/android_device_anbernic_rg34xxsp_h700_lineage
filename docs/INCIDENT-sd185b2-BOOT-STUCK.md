@@ -66,7 +66,7 @@ boot 到 Android 框架早期后失败：`system_server` 启动中途停住 → 
 ## 14:44 上机回执：sd187-b2c 成功，事故关闭
 
 - 新 boot `ran-c80c634e.txt` / `kmsg-c80c634e.txt`。`kmsg:936` `SurfaceFlinger: Boot is finished (89542 ms)`
-  → `init: processing action (sys.boot_completed=1)` → 06:21:45 Setting power mode 0（屏亮）。
+  → `init: processing action (sys.boot_completed=1)` → 06:21:45 Setting power mode 0 = POWER_MODE_OFF（60s 自动息屏，非屏亮）。
 - 全篇无 Fatal signal、无 zygote 死亡、无 system_server 崩溃（received signal 仅 idmap2d 正常 stop）。
   **sd187-b2c 验收通过，sd185-b2 卡死事故闭环。**
 
