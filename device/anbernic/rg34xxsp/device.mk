@@ -183,6 +183,15 @@ PRODUCT_PACKAGES += \
     mesa_prebuilt_libcxx_shared \
     mesa_prebuilt_libdrm
 
+# sd186-b2b: 32-bit SwiftShader EGL fallback for zygote_secondary (app_process32).
+# B2 left no /vendor/lib/egl driver at all: 32-bit zygote dies in
+# ZygoteInit.preload with "couldn't find an OpenGL ES implementation".
+# These two are the original sd184 libs, restored to /vendor/lib/egl;
+# 64-bit stays Mesa.  Do NOT re-enable the 64-bit SwiftShader modules.
+PRODUCT_PACKAGES += \
+    swiftshader32_libEGL_swiftshader \
+    swiftshader32_libGLESv2_swiftshader
+
 # ---------------------------------------------------------------------------
 # 其它 HAL
 # ---------------------------------------------------------------------------

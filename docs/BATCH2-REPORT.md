@@ -3,6 +3,7 @@
 - 日期：2026-12-17 17:15–21:05
 - 分支：`b2-clean-super`（从 `85b0770` 起）
 - 状态：**编包 + 产线体检完成，未写 TF 卡，未改 Image / DTB；等确认**
+- ⚠ 12-18：本包（sd185-b2，super 0ccada95…）首启卡 debug-init 屏。真根因与修复见 `BATCH2B-FIX-REPORT.md`（sd186-b2b，super 3a41a9dc…）——本报告产物已作废。
 - 产物目录：`F:\rg34xxsp\stage-sd185-b2\`（super.img、initrd.img、SHA256SUMS.txt）
 
 ## ① 回滚闭环 / 分支 / 0157

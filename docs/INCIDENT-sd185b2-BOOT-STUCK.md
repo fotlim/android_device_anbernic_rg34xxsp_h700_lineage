@@ -27,3 +27,22 @@ boot 到 Android 框架早期后失败：`system_server` 启动中途停住 → 
 - debugfs 通过 40 条 rm：/dalvik-cache/arm64 24 个 dex/vdex + /resource-cache 16 个 idmap；无独立 boot-image 文件。
 - 整段 4,004,494,336 B 原偏移写回 PhysicalDrive3 p5，Write-VolumeCache+Eject（G gone）。等用户插卡冷启验证。
 
+## 12-18 12:34–13:25 真根因：32-bit zygote 没有 EGL 驱动 → sd186-b2b 修复
+
+- 12:34 用户报“还是卡在这个界面”并回传全量 DEBUG。新 boot `ran-49fd5965.txt`/`kmsg-49fd5965.txt`
+  （04:25–04:30 UTC）仍 zygote SIGABRT 循环。清 dalvik-cache 后 Dex checksum 噪声已消失 → 之前那条是假线索。
+- 从 p5 读 `/data/tombstones`：本轮 17 个 tombstone 全部 `ABI: 'arm'`、同一句
+  `Abort message: 'couldn't find an OpenGL ES implementation, make sure you set ro.hardware.egl or ro.board.platform'`；
+  栈 #04 `libEGL.so (Loader::open+852)` → #06 eglGetDisplay → #08 `ZygoteInit.preload+516` → zygote。
+- 根因：B2 把外部 SwiftShader 两个 product 包 disabled、只装 64-bit Mesa 到
+  `/vendor/lib64/egl`。`ro.zygote=zygote64_32` 的 zygote_secondary=app_process32 只搜
+  `/vendor/lib/egl`（Loader.cpp，32-bit 路径），B2 vendor 无此目录 → LOG_ALWAYS_FATAL；
+  `onrestart restart zygote` 又杀 64-bit zygote → 循环。旧 sd184 `/lib/egl` 有
+  32-bit `libEGL_swiftshader.so` 1,769,052 / `libGLESv2_swiftshader.so` 11,211,276。
+- 修复：device tree 新 `prebuilt/swiftshader32/`（原 sd184 两件原字节 + Android.bp
+  compile_multilib:"32" vendor egl）→ device.mk 两个 PRODUCT_PACKAGES → m vendorimage 05:10
+  → m superimage 01:11 → stage-sd186-b2b：super.img 1,344,285,392 B sha `3a41a9dc…`，
+  super.raw 4,294,967,296 B sha `b6d5b1f4…`，initrd 同 a5222d33…。已写 p4（218.6 s），
+  读回 sha 一致、block compare 全等，Write-VolumeCache → Eject → G gone。等用户插卡冷启。
+  详见 `docs/BATCH2B-FIX-REPORT.md`。
+
