@@ -1,0 +1,12 @@
+# sd193-b3: vendor-layer one-shot pm_test ladder after boot completes.
+# Collected by the kernel log path (kmsg-*.txt); no first-stage init change.
+
+service dsh-pmtest /system/bin/sh /vendor/bin/dsh-pmtest.sh
+    class core
+    oneshot
+    user root
+    group root
+    disabled
+
+on property:sys.boot_completed=1
+    start dsh-pmtest

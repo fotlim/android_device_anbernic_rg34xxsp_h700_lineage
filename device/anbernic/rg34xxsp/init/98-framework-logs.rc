@@ -4,9 +4,13 @@
 # nothing from zygote in the kernel log, because services log to logd and
 # logd's buffers die with the machine. Rewriting them into /dev/kmsg puts
 # them where debug-init can copy them to the card before the panic lands.
+#
+# sd193: the 4 MiB rotating logcat file (dsh-android.log) rotated into a
+# zero-byte file and stopped receiving bytes on B3. Keep a small no-rotation
+# whitelist-only PM log at dsh-pm.log; also mirror those PM tags to /dev/kmsg.
 on post-fs-data
-    exec_background - root root -- /system/bin/logcat -b main -b system -b crash -v threadtime -r 4096 -n 2 -f /data/local/tmp/dsh-android.log
+    exec_background - root root -- /system/bin/logcat -b main -b system -v threadtime -s PowerManagerService -s DisplayPowerController -s PhoneWindowManager -s SystemSuspend -s InputReader -s InputDispatcher -f /data/local/tmp/dsh-pm.log
 on post-fs-data
     exec_background - root root -- /system/bin/logcat -b crash -v threadtime -f /dev/kmsg
 on post-fs-data
-    exec_background - root root -- /system/bin/logcat -b main -b system -v threadtime -s SurfaceFlinger -s hwcomposer -s libc -s DEBUG -f /dev/kmsg
+    exec_background - root root -- /system/bin/logcat -b main -b system -v threadtime -s SurfaceFlinger -s hwcomposer -s libc -s DEBUG -s PowerManagerService -s DisplayPowerController -s PhoneWindowManager -s SystemSuspend -s InputReader -s InputDispatcher -f /dev/kmsg

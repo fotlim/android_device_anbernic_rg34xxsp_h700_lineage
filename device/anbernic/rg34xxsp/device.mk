@@ -276,6 +276,8 @@ PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/init/96-mesa.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/96-mesa.rc \
     $(DEVICE_PATH)/init/dsh-skip-suw.sh:$(TARGET_COPY_OUT_VENDOR)/bin/dsh-skip-suw.sh \
     $(DEVICE_PATH)/init/93-dsh-skip-suw.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/93-dsh-skip-suw.rc  \
+    $(DEVICE_PATH)/init/dsh-pmtest.sh:$(TARGET_COPY_OUT_VENDOR)/bin/dsh-pmtest.sh \
+    $(DEVICE_PATH)/init/95-dsh-pmtest.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/95-dsh-pmtest.rc \
     $(DEVICE_PATH)/prebuilt/restored/memtrack.default.so:$(TARGET_COPY_OUT_VENDOR)/lib64/hw/memtrack.default.so \
     $(DEVICE_PATH)/prebuilt/restored/android.software.app_widgets.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/android.software.app_widgets.xml
 
