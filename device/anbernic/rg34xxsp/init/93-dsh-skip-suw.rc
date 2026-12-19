@@ -7,6 +7,9 @@ service dsh-skip-suw /system/bin/sh /vendor/bin/dsh-skip-suw.sh
 
 # sd183: sysfs mem_sleep is not persistent -> choose s2idle every early-init.
 # sd184: pm_debug_messages=1 required for the `PM: suspend-to-idle` acceptance line.
+# sd191: repeated lid toggle -> freeze abort -> next suspend entry stops before
+# "Filesystems sync" inside pm_sleep_fs_sync(); skip the fs-sync wait (test).
 on early-init
     write /sys/power/mem_sleep s2idle
     write /sys/power/pm_debug_messages 1
+    write /sys/power/sync_on_suspend 0
