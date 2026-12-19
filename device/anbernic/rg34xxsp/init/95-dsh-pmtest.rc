@@ -1,6 +1,0 @@
-# sd194-b3: vendor-layer one-shot pm_test ladder after boot completes.
-# Use the proven vendor `on boot` event; dsh-pmtest.sh polls sys.boot_completed.
-# Collected by the kernel log path (kmsg-*.txt); no first-stage init change.
-
-on boot
-    exec_background - root root -- /system/bin/sh /vendor/bin/dsh-pmtest.sh
