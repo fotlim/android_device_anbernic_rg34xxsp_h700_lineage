@@ -1,11 +1,15 @@
 #!/system/bin/sh
-# sd193-b3 vendor-layer PM diagnostic. Started once by 95-dsh-pmtest.rc after
-# sys.boot_completed=1; waits 25 s for the desktop to settle, runs the four
+# sd194-b3 vendor-layer PM diagnostic. Started once by 95-dsh-pmtest.rc via
+# on boot; waits for sys.boot_completed=1, then 25 s for the desktop to settle, runs the four
 # pm_test rounds freezer -> devices -> devices -> core, then restores normal
 # power settings and leaves the machine ready for the manual lid test.
 # No kernel change and no first-stage-init change.
 
 KMSG=/dev/kmsg
+
+while [ "$(/system/bin/getprop sys.boot_completed 2>/dev/null)" != "1" ]; do
+    sleep 1
+done
 
 say() {
     echo "SD193: $*" > "$KMSG"
