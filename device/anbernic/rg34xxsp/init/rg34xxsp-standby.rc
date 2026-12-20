@@ -1,22 +1,17 @@
 # sd183/184 daily standby: sysfs mem_sleep is not persistent -> set s2idle every boot.
 # pm_debug_messages defaults to 0 so enable the `PM: suspend-to-idle` acceptance
 # lines.  Do NOT write pm_test here (must stay none).
-# sd197-A: rtw88_core.disable_lps_deep=1 (rtw88 main.c bool module_param, 0644,
-# built-in).  Single WiFi-suspend variable; keep WiFi connected.
-# sd197-B: power_save off guard is a real script (no shell syntax in init args).
+# sd198: zero-kernel screen-off pre-disconnect is event-driven in dsh-sd198.sh.
 on early-init
     write /sys/power/mem_sleep s2idle
     write /sys/power/pm_debug_messages 1
-    write /sys/module/rtw88_core/parameters/disable_lps_deep 1
 on boot
     write /sys/power/mem_sleep s2idle
-    write /sys/module/rtw88_core/parameters/disable_lps_deep 1
 on property:sys.boot_completed=1
-    write /sys/module/rtw88_core/parameters/disable_lps_deep 1
-    start dsh-sd197b
+    start dsh-sd198
 
-service dsh-sd197b /system/bin/sh /vendor/bin/dsh-sd197b.sh
+service dsh-sd198 /system/bin/sh /vendor/bin/dsh-sd198.sh
     class core
     user root
-    group root
+    group wifi root log
     disabled

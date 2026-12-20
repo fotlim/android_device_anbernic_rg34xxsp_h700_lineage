@@ -272,7 +272,7 @@ PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/init/97-graphics-device.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/97-graphics-device.rc \
     $(DEVICE_PATH)/init/92-systemserver-classpath.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/92-systemserver-classpath.rc \
     $(DEVICE_PATH)/init/dsh-wifi-conf.sh:$(TARGET_COPY_OUT_VENDOR)/bin/dsh-wifi-conf.sh \
-    $(DEVICE_PATH)/init/dsh-sd197b.sh:$(TARGET_COPY_OUT_VENDOR)/bin/dsh-sd197b.sh \
+    $(DEVICE_PATH)/init/dsh-sd198.sh:$(TARGET_COPY_OUT_VENDOR)/bin/dsh-sd198.sh \
     $(DEVICE_PATH)/init/94-dsh-wifi-conf.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/94-dsh-wifi-conf.rc \
     $(DEVICE_PATH)/init/96-mesa.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/96-mesa.rc \
     $(DEVICE_PATH)/init/dsh-skip-suw.sh:$(TARGET_COPY_OUT_VENDOR)/bin/dsh-skip-suw.sh \
