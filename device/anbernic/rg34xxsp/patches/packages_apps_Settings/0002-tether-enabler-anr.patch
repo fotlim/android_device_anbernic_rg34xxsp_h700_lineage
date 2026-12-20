@@ -1,0 +1,34 @@
+diff --git a/src/com/android/settings/network/TetherEnabler.java b/src/com/android/settings/network/TetherEnabler.java
+index b3c6d61500205ca9917a44417031d94fd18be503..87b9ac4282832051d8a3bb534ccb5a2961de1ae4 100644
+--- a/src/com/android/settings/network/TetherEnabler.java
++++ b/src/com/android/settings/network/TetherEnabler.java
+@@ -170,9 +170,27 @@ public class TetherEnabler implements SwitchWidgetController.OnSwitchChangeListe
+         mBluetoothTetheringStoppedByUser = false;
+         mDataSaverBackend.remListener(this);
+         mSwitchWidgetController.stopListening();
+-        mContext.unregisterReceiver(mTetherChangeReceiver);
+-        mTetheringManager.unregisterTetheringEventCallback(mTetheringEventCallback);
++        try {
++            mContext.unregisterReceiver(mTetherChangeReceiver);
++        } catch (Throwable t) {
++            // sd157: ignore
++        }
++        // sd157: unregisterTetheringEventCallback() is a synchronous binder call to
++        // TetheringManager that can stall for seconds on this device, ANRing the
++        // whole Settings process on every page transition. Do it off the main
++        // thread and never let it block the UI.
++        final TetheringManager tm = mTetheringManager;
++        final TetheringManager.TetheringEventCallback cb = mTetheringEventCallback;
+         mTetheringEventCallback = null;
++        if (tm != null && cb != null) {
++            new Thread(() -> {
++                try {
++                    tm.unregisterTetheringEventCallback(cb);
++                } catch (Throwable t) {
++                    // sd157: ignore
++                }
++            }, "dsh-tether-stop").start();
++        }
+     }
+ 
+     public void addListener(OnTetherStateUpdateListener listener) {

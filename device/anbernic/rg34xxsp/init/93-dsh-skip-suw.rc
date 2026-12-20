@@ -1,0 +1,12 @@
+# class core: late_start waits for vold.decrypt, which this device never reaches.
+service dsh-skip-suw /system/bin/sh /vendor/bin/dsh-skip-suw.sh
+    class core
+    oneshot
+    user root
+    group root
+
+# sd183: sysfs mem_sleep is not persistent -> choose s2idle every early-init.
+# sd184: pm_debug_messages=1 required for the `PM: suspend-to-idle` acceptance line.
+on early-init
+    write /sys/power/mem_sleep s2idle
+    write /sys/power/pm_debug_messages 1

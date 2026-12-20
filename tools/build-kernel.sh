@@ -64,7 +64,9 @@ patches=(
   0154-rocknix-dt-id.patch
   0155-sun4i-set-rgb-connector-as-DSI.patch
   0156-rg35xx-plus-add-pcf8563-rtc.patch
-  0157-input-axp20x-pek-do-not-report-the-key-press-that-woke-the-system.patch
+  # sd184/B2: 0157 axp20x-pek swallows the power-key wake press on Android -> disabled.
+  # Reverted in source per docs/PM-POWERKEY-WAKE-sd184.md; do NOT re-apply.
+  # 0157-input-axp20x-pek-do-not-report-the-key-press-that-woke-the-system.patch
   0158-mmc-sunxi-mmc-mask-data0-when-updating-the-clock-on-h616-emmc.patch
   0159-arm64-dts-rg35xx-2024-keep-the-second-sd-card-powered.patch
   0160-phy-sun4i-usb-disable-the-clock-that-was-enabled.patch

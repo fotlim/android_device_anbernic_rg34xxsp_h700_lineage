@@ -1,0 +1,21 @@
+diff --git a/src/com/android/settings/widget/VideoPreference.java b/src/com/android/settings/widget/VideoPreference.java
+index fe916691604d3a7273b373aa5253ac7a513e0898..699dcdf5ec6624a5d6b022a4e8dd31dda75d5ec4 100644
+--- a/src/com/android/settings/widget/VideoPreference.java
++++ b/src/com/android/settings/widget/VideoPreference.java
+@@ -169,10 +169,12 @@ public class VideoPreference extends Preference {
+             return;
+         }
+         if (mAnimationId != 0) {
+-            mAnimationController = new MediaAnimationController(mContext, mAnimationId);
+-            if (mVideo != null) {
+-                mAnimationController.attachView(mVideo, mPreviewImage, mPlayButton);
+-            }
++            // sd155: MediaPlayer.create() below does a synchronous prepare on the
++            // UI thread and stalls for seconds on this device (no working video
++            // codec), which ANRs Settings. Skip the media preview entirely; the
++            // static preview image is still shown by the layout. Vector
++            // animations above are pure-Canvas and stay enabled.
++            return;
+         }
+     }
+ 

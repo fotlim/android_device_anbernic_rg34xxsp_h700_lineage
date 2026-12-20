@@ -209,4 +209,6 @@ first_stage_init.cpp 已长到 3,650 行，还带 7.1 MB `framework-res.apk` 与
   init-first-stage-publish-ramdisk-fstab.patch = 36**；另有 9 个链外 patch-*.py 属 B3 一并归档。first_stage_init.cpp 3658 行→接近 337 行基线。
 - `initrd.img`：sd184 25,817,195 B（未压 ~54.85 MB）→ 目标 **<2 MB（瘦 ~92%）**；大头 Settings 18.6MB + mesa 24.64MB + framework-res 7.13MB = 92.8%。
 - Batch1 只做编译验证（本批无 image 产出）；Batch2 是第一次、也是唯一一次重编 super.img 的批次。
+- **执行记录 12-17 21:05：Batch 2 编包+产线体检完成**（b2-clean-super，未写卡）：first_stage_init.cpp 3658→2872 行；
+  super.img 1,331,305,168 B sha `0ccada95…`；initrd.img 1,937,826 B sha `a5222d33…`；详见 `docs/BATCH2-REPORT.md`。
 

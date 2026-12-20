@@ -1,0 +1,17 @@
+diff --git a/server/netd.rc b/server/netd.rc
+index e6316c123662179200588fda81e57c2d1c95fe75..f85c0aa7c63a7b69bd4f6591ec043b3faf029c47 100644
+--- a/server/netd.rc
++++ b/server/netd.rc
+@@ -4,9 +4,7 @@ service netd /system/bin/netd
+     socket dnsproxyd stream 0660 root inet
+     socket mdns stream 0660 root system
+     socket fwmarkd stream 0660 root inet
+-    onrestart restart zygote
+-    onrestart restart zygote_secondary
+-    # b/121354779: netd itself is not updatable, but on startup it dlopen()s the resolver library
+-    # from the DNS resolver APEX. Mark it as updatable so init won't start it until all APEX
+-    # packages are ready.
++    # onrestart restart zygote / zygote_secondary removed: this kernel has
++    # no netfilter netlink, so netd always exits 1, and those two lines
++    # then kill both zygotes before either can fork system_server.
+     updatable

@@ -1,0 +1,37 @@
+// sd186-b2b: 32-bit SwiftShader EGL fallback for zygote_secondary.
+//
+// B2 removed the source-built SwiftShader product packages and shipped only
+// 64-bit Mesa prebuilts.  ro.zygote=zygote64_32 still starts app_process32
+// (zygote_secondary); its ZygoteInit.preload calls eglGetDisplay() through
+// libEGL.so, whose Loader searches only /vendor/lib/egl for a 32-bit process
+// (and /system/lib/egl).  With no 32-bit EGL driver there it aborts:
+//   couldn't find an OpenGL ES implementation, make sure you set
+//   ro.hardware.egl or ro.board.platform
+// -> zygote_secondary restarts zygote -> infinite crash loop.
+//
+// These two files are the original sd184 32-bit SwiftShader libs (unchanged
+// bytes), restored to /vendor/lib/egl.  64-bit processes still use the Mesa
+// prebuilts in /vendor/lib64/egl.  Keep the 64-bit SwiftShader modules
+// disabled (patch-b2-clean.py) so they do not collide with Mesa there.
+
+cc_prebuilt_library_shared {
+    name: "swiftshader32_libEGL_swiftshader",
+    vendor: true,
+    compile_multilib: "32",
+    srcs: ["libEGL_swiftshader.so"],
+    stem: "libEGL_swiftshader",
+    relative_install_path: "egl",
+    check_elf_files: false,
+    strip: { none: true },
+}
+
+cc_prebuilt_library_shared {
+    name: "swiftshader32_libGLESv2_swiftshader",
+    vendor: true,
+    compile_multilib: "32",
+    srcs: ["libGLESv2_swiftshader.so"],
+    stem: "libGLESv2_swiftshader",
+    relative_install_path: "egl",
+    check_elf_files: false,
+    strip: { none: true },
+}

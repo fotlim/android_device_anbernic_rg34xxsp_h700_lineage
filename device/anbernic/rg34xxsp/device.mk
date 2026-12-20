@@ -172,20 +172,25 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     android.hardware.memtrack@1.0-impl
 
-# EGL/GLES 先用 SwiftShader 顶上，把 M1（出画面）解锁。
-#
-# 为什么不是 Mesa：18.1 树里的 external/mesa3d 只有源码 + 给 host 用的
-# Android.gen.bp，编不出设备端 libEGL_mesa。真正的 GPU 路线是 panfork-mesa
-# （23.0.0-devel，带 android/ 的 meson 交叉构建），但它要求 libdrm >= 2.4.109
-# （mesa meson.build 里 _drm_ver = '2.4.109'），而本树 external/libdrm 是
-# 2.4.99 且**缺 include/drm/panfrost_drm.h** —— 得先把 libdrm 升上去。
-# 这一步不该卡住开机验证，所以先上 SwiftShader：Android 11 自带的
-# libEGL_swiftshader / libGLESv2_swiftshader（external/swiftshader），
-# goldfish 的 fvp.mk 就是这么用的（ro.hardware.egl=swiftshader）。
-# 720x480 的软件渲染很慢，但足够验证「内核 → init → SF → 桌面」整条链。
+# B2 (sd185-b2): Mesa 23.3.6 prebuilt libraries from prebuilt/mesa/ replace the
+# old SwiftShader product packages.  (All six are 64-bit aarch64; no 32-bit
+# Mesa userland exists on this device.)
 PRODUCT_PACKAGES += \
-    libEGL_swiftshader \
-    libGLESv2_swiftshader
+    mesa_prebuilt_libEGL_swiftshader \
+    mesa_prebuilt_libGLESv2_swiftshader \
+    mesa_prebuilt_panfrost_dri \
+    mesa_prebuilt_libglapi \
+    mesa_prebuilt_libcxx_shared \
+    mesa_prebuilt_libdrm
+
+# sd186-b2b: 32-bit SwiftShader EGL fallback for zygote_secondary (app_process32).
+# B2 left no /vendor/lib/egl driver at all: 32-bit zygote dies in
+# ZygoteInit.preload with "couldn't find an OpenGL ES implementation".
+# These two are the original sd184 libs, restored to /vendor/lib/egl;
+# 64-bit stays Mesa.  Do NOT re-enable the 64-bit SwiftShader modules.
+PRODUCT_PACKAGES += \
+    swiftshader32_libEGL_swiftshader \
+    swiftshader32_libGLESv2_swiftshader
 
 # ---------------------------------------------------------------------------
 # 其它 HAL
@@ -255,3 +260,27 @@ PRODUCT_BUILD_SUPER_PARTITION := true
 
 # 恢复界面：720x480 上留一点边距
 TARGET_RECOVERY_UI_MARGIN_HEIGHT := 56
+
+# ---------------------------------------------------------------------------
+# B3 native init (sd188-b3): first-stage publish files moved to the device tree.
+# ---------------------------------------------------------------------------
+PRODUCT_COPY_FILES += \
+    $(DEVICE_PATH)/fstab.rg34xxsp:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.rg34xxsp \
+    $(DEVICE_PATH)/etc/public.libraries.txt:$(TARGET_COPY_OUT_SYSTEM)/etc/public.libraries.txt \
+    $(DEVICE_PATH)/init/99-mount-data.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/99-mount-data.rc \
+    $(DEVICE_PATH)/init/98-framework-logs.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/98-framework-logs.rc \
+    $(DEVICE_PATH)/init/97-graphics-device.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/97-graphics-device.rc \
+    $(DEVICE_PATH)/init/92-systemserver-classpath.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/92-systemserver-classpath.rc \
+    $(DEVICE_PATH)/init/dsh-wifi-conf.sh:$(TARGET_COPY_OUT_VENDOR)/bin/dsh-wifi-conf.sh \
+    $(DEVICE_PATH)/init/dsh-sd198.sh:$(TARGET_COPY_OUT_VENDOR)/bin/dsh-sd198.sh \
+    $(DEVICE_PATH)/init/94-dsh-wifi-conf.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/94-dsh-wifi-conf.rc \
+    $(DEVICE_PATH)/init/96-mesa.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/96-mesa.rc \
+    $(DEVICE_PATH)/init/dsh-skip-suw.sh:$(TARGET_COPY_OUT_VENDOR)/bin/dsh-skip-suw.sh \
+    $(DEVICE_PATH)/init/93-dsh-skip-suw.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/93-dsh-skip-suw.rc  \
+    $(DEVICE_PATH)/prebuilt/restored/memtrack.default.so:$(TARGET_COPY_OUT_VENDOR)/lib64/hw/memtrack.default.so \
+    $(DEVICE_PATH)/prebuilt/restored/android.software.app_widgets.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/android.software.app_widgets.xml
+
+# B3 gap-fix (sd189): composer 2.1 service was only ever provided by first-stage copy.
+PRODUCT_PACKAGES += android.hardware.graphics.composer@2.1-service
+
+PRODUCT_PACKAGES += drmserver

@@ -3,22 +3,27 @@
 > 给 Allwinner H700 翻盖掌机 **RG34XX-SP** 做的 **LineageOS 18.1 / Android 11** 设备树 + 内核 DTS。
 > 官方没有 Android BSP，所以这份东西是从 mainline Linux + ROCKNIX 的 H700 支持反推、
 > 再用真机（Anbernic 原厂 Ubuntu 固件）逐项校验出来的。
+>
+> **毕业报告： [`docs/B3-GRADUATION-REPORT.md`](docs/B3-GRADUATION-REPORT.md)**（v1.0 日用实机毕业；v1.1 第三方 clean-build 待办见报告 §2）
 
-## 现在到哪一步了
+## 当前状态：B3 / sd198 最终版（2026-12-20）
 
 | 部分 | 状态 | 说明 |
 |---|---|---|
 | 硬件事实 | ✅ 真机实测 | 引脚、面板时序、PMIC、存储、无线全部从原厂固件读出来，见 `docs/HARDWARE.md` |
 | 内核 DTS | ✅ 编译通过 | include 式覆盖，在 Linux 7.1.2 + ROCKNIX 补丁树上 `dtc` rc=0 |
 | Android 设备树 | ✅ 完整 | 分区、boot header v0、super、fstab、init、keylayout、overlay、sepolicy |
-| 真机开机 | ✅ 到桌面 | init→zygote→system_server→SurfaceFlinger→SystemUI→Launcher 全通，user 0 可解锁、`sys.boot_completed=1` |
-| 图形 | ✅ 出画面 | Mesa 20.3.4 + Panfrost（Mali-G31），SurfaceFlinger 正常合成；DRM master 之争已解决 |
-| 桌面 | 🟠 修补待验证 | Launcher3 曾因缺 `appwidget` 系统服务而 NPE 崩溃循环，已打空保护并重编 `TrebuchetQuickStep` |
-| HAL | ❌ 大部分未做 | 显示/图形已通；**音频、WiFi、电源管理（深睡）** 仍未实现；`com.android.settings` 未编译 |
-| 输入 | 🟠 按键可用 | 无触摸屏；方向键/按键能导航，**摇杆当鼠标**在做（`patches/joymouse`） |
+| 真机开机 | ✅ 到桌面 | LineageOS 18.1 / Android 11：init→zygote→system_server→SurfaceFlinger→SystemUI→Launcher，`sys.boot_completed=1` |
+| 图形 | ✅ 出画面 | Mesa 23.3.6 + Panfrost（Mali-G31），SurfaceFlinger 正常合成 |
+| 全功能回归 | ✅ 通过 | WiFi / 音频 / 耳机 / 音量键 / 手柄 / Jelly |
+| 休眠唤醒 | ✅ 46 分钟验收通过 | `kmsg-6661e6d3`：22 entry / 22 exit，16/16 `s2idle` 全返回（最长 381.09s），6/6 翻盖与电源键唤醒；sd198 零内核息屏预断连 |
+| 构建基线 | ✅ | 原生 Android 11 `first_stage_init.cpp` 337 行 / 0 补丁（md5 `662c1ce74ea2f0bdd6e45f9c5599727b`）；`initrd.img` 1.90 MB；VINTF 11 HAL `COMPATIBLE` |
+| 输入 | ✅ | 无触摸屏；方向键 / 音量键 / 手柄 + 摇杆当鼠标（`dsh-joymouse`） |
 
 > 完整踩坑复盘见 **`docs/JOURNEY.md`（开发历程）**，逐条问题见 `docs/ISSUES.md`。
-> 想少走弯路：先按 `docs/BUILD.md` 走到能开机（M2），再谈交互与外设。
+> 想少走弯路：先按 `docs/BUILD.md` 走到能开机，再谈交互与外设。
+>
+> **复现现状（2026-12-20 第三方审计）**：当前仓库尚不能 clean build 一次通过——`device/anbernic/rg34xxsp/patches/` 的 11 个 `.patch` 是占位文本、29 个 AOSP 源码树修改未导出、若干 out-only 资产未入树。勿把 `apply-aosp-patches.sh --check` 的 11/0 当作可复现证明。
 
 ## 目录结构
 
@@ -38,7 +43,7 @@ anbernic-rg34xxsp/
 │   ├── dts/sun50i-h700-anbernic-rg34xx-sp.dts            # ← 核心：板级覆盖（30 行）
 │   ├── dts/sun50i-h700-anbernic-rg34xx-sp-v2-panel.dts   # 面板批次二选一
 │   ├── fragment.config             # 内核 Android + 本机硬件 config 片段
-│   └── README.md                   # 内核基线、31 个补丁、怎么塞进内核树
+│   └── README.md                   # 内核基线、ROCKNIX 补丁、怎么塞进内核树
 ├── docs/
 │   ├── HARDWARE.md                 # 真机实测引脚/面板/PMIC/存储/无线
 │   ├── BUILD.md                    # 从 repo init 到插卡上电
@@ -72,20 +77,18 @@ anbernic-rg34xxsp/
 
 ```sh
 # 1) 内核（见 kernel/README.md）：Linux 7.1.2 + ROCKNIX H700 补丁 + kernel/fragment.config
-#    产物 Image 放到 device/anbernic/rg34xxsp-kernel/Image
+#    产物 Image 放到 device/anbernic/rg34xxsp/kernel/Image（.gitignore，未跟踪）
 
 # 2) 验证 DTS（可选，但建议先跑一遍）
 ./tools/verify-dts.sh
 
 # 3) Android
 cd ~/android/lineage && source build/envsetup.sh
-breakfast lineage_rg34xxsp-userdebug
-mka bacon
+lunch lineage_rg34xxsp-userdebug
+m -j8 vendorimage && m -j8 superimage && m -j8 check-vintf-all
 
-# 4) 做卡 / 刷机（本机已确认为 LPDDR3 → 用 DDR3 那份 U-Boot）
-sudo ./tools/mk-sdcard.sh /dev/sdX --force --uboot H700_DDR3_u-boot-sunxi-with-spl.bin \
-     --image-dir out/target/product/rg34xxsp \
-     --dtb <path>/sun50i-h700-anbernic-rg34xx-sp.dtb
+# 4) 做卡 / 刷机：见 tools/mk-sdcard.sh --help 与 docs/BUILD.md
+#    本机已确认为 LPDDR3 → kernel/uboot/H700-DDR3-u-boot-sunxi-with-spl.bin
 ```
 
 ## 设计上的决定（和原因）
@@ -94,7 +97,7 @@ sudo ./tools/mk-sdcard.sh /dev/sdX --force --uboot H700_DDR3_u-boot-sunxi-with-s
    Android 13/15 在 1 GiB 上光是冷启动之后系统就只剩个位数 MiB 空闲，桌面动画都会掉帧；
    Android 11 + `ro.config.low_ram=true`（本仓库已开）是在这个内存档位上还「能用」的上限。
    想要更轻就往 17.1（Android 10）退，device 树只差 product 继承和 API level。
-：这台机器的"同类用户"都在跑 ROCKNIX（Linux），
+   这台机器的「同类用户」都在跑 ROCKNIX（Linux），
    而 Android 侧唯一有参考价值的社区产物是 Lineage 设备树；用户现有构建脚本也是 Lineage。
 2. **DTS 走 include，不手写整份板级文件**：上游 mainline 已经有
    `rg35xx-2024 → plus → sp` 三层继承，ROCKNIX 又在其上加了面板/手柄节点，
@@ -110,7 +113,7 @@ sudo ./tools/mk-sdcard.sh /dev/sdX --force --uboot H700_DDR3_u-boot-sunxi-with-s
 7. **内核单体（不拆 vendor_dlkm）**：少一层依赖，先让它能开机。
 8. **依赖 ROCKNIX 的 H700 补丁集**：mainline 的 `sun50i-h616.dtsi` 里没有 DE/TCON/HDMI/PWM，
    面板与手柄驱动也都不在上游，见 `kernel/README.md` §2。
-9. **SELinux 先 permissive**：HAL 还没写，enforcing 只会让你在 M0 卡三天。
+9. **SELinux 先 permissive**：这套用户态 HAL 还没有 enforcing 策略，先用 permissive 保启动。
 10. **FBE 不启用**：H700 没有 TEE/keymaster，硬件加密做不了；`/data` 先明文。
 
 ## 来源与致谢
@@ -119,7 +122,7 @@ sudo ./tools/mk-sdcard.sh /dev/sdX --force --uboot H700_DDR3_u-boot-sunxi-with-s
   （Ryan Walklin、Chris Morgan）：SoC、按键、音量、盖子、PMIC、存储、Wi-Fi/BT 接线
 - [ROCKNIX/distribution](https://github.com/ROCKNIX/distribution) `projects/ROCKNIX/devices/H700`：
   官方已有 `sun50i-h700-anbernic-rg34xx-sp.dts`、面板驱动 `panel-mipi.c`、
-  `rocknix-singleadc-joypad`、PWM 背光、31 个内核补丁
+  `rocknix-singleadc-joypad`、PWM 背光、ROCKNIX H700 内核补丁（脚本启用 30，1 个 disabled）
 - [danielbuva/birdOS](https://github.com/danielbuva/birdOS)：`bird-device-contract.tsv`，
   输入设备 ID、背光满量程、面板分辨率等实测值
 - [macromorgan/device_anbernic_rgxx3](https://github.com/macromorgan/device_anbernic_rgxx3)：

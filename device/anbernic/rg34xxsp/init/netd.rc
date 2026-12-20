@@ -1,0 +1,10 @@
+service netd /system/bin/netd
+    class main
+    capabilities CHOWN DAC_OVERRIDE DAC_READ_SEARCH FOWNER IPC_LOCK KILL NET_ADMIN NET_BIND_SERVICE NET_RAW SETUID SETGID
+    socket dnsproxyd stream 0660 root inet
+    socket mdns stream 0660 root system
+    socket fwmarkd stream 0660 root inet
+    # onrestart restart zygote / zygote_secondary removed: this kernel has
+    # no netfilter netlink, so netd always exits 1, and those two lines
+    # then kill both zygotes before either can fork system_server.
+    updatable

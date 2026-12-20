@@ -37,6 +37,14 @@ for m in 'ctx: probe %s: access=' 'ctx: overlay /vendor/etc/selinux ok' 'devprob
 done
 
 ADD=("$INIT:/init.android:0755")
+# B3 gate fix: native first_stage_init reads fstab.<androidboot.hardware> via
+# fs_mgr GetFstabPath() from /odm/etc, /vendor/etc or / before switch_root.
+# androidboot.hardware=rg34xxsp, no force_normal_boot -> pack BOTH root paths.
+FSTAB=/root/initramfs-embed/fstab.rg34xxsp
+if [ -f "$FSTAB" ]; then
+	ADD+=("$FSTAB:/fstab.rg34xxsp:0644")
+	ADD+=("$FSTAB:/first_stage_ramdisk/fstab.rg34xxsp:0644")
+fi
 if [ "$PACK_DEBUG" = 1 ]; then
 	echo
 	echo "=== debug-init (the ramdisk /init) ==="

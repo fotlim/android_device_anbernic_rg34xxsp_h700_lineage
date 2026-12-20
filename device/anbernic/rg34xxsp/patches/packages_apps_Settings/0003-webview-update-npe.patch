@@ -1,0 +1,25 @@
+diff --git a/src/com/android/settings/webview/WebViewUpdateServiceWrapper.java b/src/com/android/settings/webview/WebViewUpdateServiceWrapper.java
+index fd13586f46017719a7babc8d350a365b2a2d2dbb..70f473410a74528a55abf6fcaea14cbe411dfc9d 100644
+--- a/src/com/android/settings/webview/WebViewUpdateServiceWrapper.java
++++ b/src/com/android/settings/webview/WebViewUpdateServiceWrapper.java
+@@ -43,9 +43,19 @@ public class WebViewUpdateServiceWrapper {
+      */
+     public PackageInfo getCurrentWebViewPackage() {
+         try {
+-            return WebViewFactory.getUpdateService().getCurrentWebViewPackage();
++            android.webkit.IWebViewUpdateService service = WebViewFactory.getUpdateService();
++            if (service == null) {
++                // sd159: no webviewupdate service on this build; avoid NPE.
++                Log.w(TAG, "WebViewUpdateService is null; no current WebView package");
++                return null;
++            }
++            return service.getCurrentWebViewPackage();
+         } catch (RemoteException e) {
+             Log.e(TAG, e.toString());
++        } catch (RuntimeException e) {
++            // sd159: getUpdateService() can hand back a null and the old code only
++            // caught RemoteException, so the NPE killed Settings (Developer options).
++            Log.e(TAG, e.toString());
+         }
+         return null;
+     }

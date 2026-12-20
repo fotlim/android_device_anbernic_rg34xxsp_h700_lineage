@@ -1,0 +1,14 @@
+# Written by first-stage init (patches/init-first-stage-publish-ramdisk-fstab).
+#
+# zygote starts at 25.8 s and init kills its process group at 27.5 s with
+# nothing from zygote in the kernel log, because services log to logd and
+# logd's buffers die with the machine. Rewriting them into /dev/kmsg puts
+# them where debug-init can copy them to the card before the panic lands.
+#
+# sd196: keep the whitelist-only PM log stream on /dev/kmsg only.  The
+# unbounded /data/local/tmp/dsh-pm.log file was removed so /data cannot fill
+# over long-term daily use; the selected tags below are still mirrored.
+on post-fs-data
+    exec_background - root root -- /system/bin/logcat -b crash -v threadtime -f /dev/kmsg
+on post-fs-data
+    exec_background - root root -- /system/bin/logcat -b main -b system -v threadtime -s SurfaceFlinger -s hwcomposer -s libc -s DEBUG -s PowerManagerService -s DisplayPowerController -s PhoneWindowManager -s SystemSuspend -s InputReader -s InputDispatcher -f /dev/kmsg

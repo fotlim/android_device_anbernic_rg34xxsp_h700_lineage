@@ -1,0 +1,30 @@
+diff --git a/graphics/composer/2.1/default/android.hardware.graphics.composer@2.1-service.rc b/graphics/composer/2.1/default/android.hardware.graphics.composer@2.1-service.rc
+index cbd589afca46b8d38d5ff3a6ba7f1b01bb03453b..cef774b0fb074b7e7b911646b862b01499274a80 100644
+--- a/graphics/composer/2.1/default/android.hardware.graphics.composer@2.1-service.rc
++++ b/graphics/composer/2.1/default/android.hardware.graphics.composer@2.1-service.rc
+@@ -1,8 +1,8 @@
++
+ service vendor.hwcomposer-2-1 /vendor/bin/hw/android.hardware.graphics.composer@2.1-service
+     interface android.hardware.graphics.composer@2.1::IComposer default
+     class hal animation
+-    user system
++    user root
+     group graphics drmrpc
+     capabilities SYS_NICE
+     onrestart restart surfaceflinger
+-    writepid /dev/cpuset/system-background/tasks
+diff --git a/graphics/composer/2.2/default/android.hardware.graphics.composer@2.2-service.rc b/graphics/composer/2.2/default/android.hardware.graphics.composer@2.2-service.rc
+index efe6dadbc2403d41dadc0741699318c98bc25e83..e6928002cffccec55490d404b352c66e87be4edc 100644
+--- a/graphics/composer/2.2/default/android.hardware.graphics.composer@2.2-service.rc
++++ b/graphics/composer/2.2/default/android.hardware.graphics.composer@2.2-service.rc
+@@ -1,7 +1,3 @@
+-service vendor.hwcomposer-2-2 /vendor/bin/hw/android.hardware.graphics.composer@2.2-service
+-    class hal animation
+-    user system
+-    group graphics drmrpc
+-    capabilities SYS_NICE
+-    onrestart restart surfaceflinger
+-    writepid /dev/cpuset/system-background/tasks
++# sd75: replaced by a no-op, see patches/patch-composer-rc.py
++# The 2.2 composer exits with status 1 on every start, and SurfaceFlinger
++# asks for android.hardware.graphics.composer@2.1::IComposer/default.

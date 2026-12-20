@@ -1,0 +1,105 @@
+diff --git a/services/mediaextractor/seccomp_policy/mediaextractor-arm.policy b/services/mediaextractor/seccomp_policy/mediaextractor-arm.policy
+index e1f7fe726515f088e6d21880a6a4d907eb3a7046..f8c41511137eb52a10caf1e3ec08df8a25f6675a 100644
+--- a/services/mediaextractor/seccomp_policy/mediaextractor-arm.policy
++++ b/services/mediaextractor/seccomp_policy/mediaextractor-arm.policy
+@@ -60,5 +60,17 @@ mremap: arg3 == 3 || arg3 == MREMAP_MAYMOVE
+ readlinkat: 1
+ _llseek: 1
+ 
+-@include /apex/com.android.media/etc/seccomp_policy/crash_dump.arm.policy
+-@include /apex/com.android.media/etc/seccomp_policy/code_coverage.arm.policy
++memfd_create: 1
++
++# restored from crash_dump include (B3 gate fix 3): needed after stripping @include
++sigreturn: 1
++gettimeofday: 1
++getpid: 1
++ppoll: 1
++pipe2: 1
++getdents64: 1
++recvmsg: 1
++process_vm_readv: 1
++tgkill: 1
++rt_sigaction: 1
++rt_tgsigqueueinfo: 1
+diff --git a/services/mediaextractor/seccomp_policy/mediaextractor-arm64.policy b/services/mediaextractor/seccomp_policy/mediaextractor-arm64.policy
+index 9bbd53b5e26a5a3250f4aceedbf26ef294baf10b..0f5a15e38c962cc25d3ee68875cbb9a0b0ec16c0 100644
+--- a/services/mediaextractor/seccomp_policy/mediaextractor-arm64.policy
++++ b/services/mediaextractor/seccomp_policy/mediaextractor-arm64.policy
+@@ -46,5 +46,22 @@ mremap: 1
+ # Required by Sanitizers
+ sched_yield: 1
+ 
+-@include /apex/com.android.media/etc/seccomp_policy/crash_dump.arm64.policy
+-@include /apex/com.android.media/etc/seccomp_policy/code_coverage.arm64.policy
++memfd_create: 1
++
++# restored from crash_dump include (B3 gate fix 3): needed after stripping @include
++clock_gettime: 1
++gettimeofday: 1
++getpid: 1
++gettid: 1
++ppoll: 1
++pipe2: 1
++recvmsg: 1
++process_vm_readv: 1
++tgkill: 1
++rt_sigprocmask: 1
++rt_sigaction: 1
++rt_tgsigqueueinfo: 1
++geteuid: 1
++getgid: 1
++getegid: 1
++getgroups: 1
+diff --git a/services/mediaextractor/seccomp_policy/mediaextractor-x86.policy b/services/mediaextractor/seccomp_policy/mediaextractor-x86.policy
+index 5b3762712d49e57d36aa59e04613e89e2dbc5e01..5f7e6bb8c1046c5d3b82a64846fa1c9ffee7b2b3 100644
+--- a/services/mediaextractor/seccomp_policy/mediaextractor-x86.policy
++++ b/services/mediaextractor/seccomp_policy/mediaextractor-x86.policy
+@@ -59,5 +59,19 @@ sched_yield: 1
+ getpid: 1
+ gettid: 1
+ 
+-@include /apex/com.android.media/etc/seccomp_policy/crash_dump.x86.policy
+-@include /apex/com.android.media/etc/seccomp_policy/code_coverage.x86.policy
++memfd_create: 1
++
++# restored missing crash_dump syscalls (B3 gate fix 3)
++gettimeofday: 1
++ppoll: 1
++pipe2: 1
++recvmsg: 1
++process_vm_readv: 1
++tgkill: 1
++rt_sigprocmask: 1
++rt_sigaction: 1
++rt_tgsigqueueinfo: 1
++geteuid: 1
++getgid: 1
++getegid: 1
++getgroups: 1
+diff --git a/services/mediaextractor/seccomp_policy/mediaextractor-x86_64.policy b/services/mediaextractor/seccomp_policy/mediaextractor-x86_64.policy
+index 51df1a238d4a070612b97dea0e70ff7b0c4ae80e..72115d9c025c1476354d2fef159d408092990739 100644
+--- a/services/mediaextractor/seccomp_policy/mediaextractor-x86_64.policy
++++ b/services/mediaextractor/seccomp_policy/mediaextractor-x86_64.policy
+@@ -53,5 +53,19 @@ sched_yield: 1
+ getpid: 1
+ gettid: 1
+ 
+-@include /apex/com.android.media/etc/seccomp_policy/crash_dump.x86_64.policy
+-@include /apex/com.android.media/etc/seccomp_policy/code_coverage.x86_64.policy
++memfd_create: 1
++
++# restored missing crash_dump syscalls (B3 gate fix 3)
++gettimeofday: 1
++ppoll: 1
++pipe2: 1
++recvmsg: 1
++process_vm_readv: 1
++tgkill: 1
++rt_sigprocmask: 1
++rt_sigaction: 1
++rt_tgsigqueueinfo: 1
++geteuid: 1
++getgid: 1
++getegid: 1
++getgroups: 1

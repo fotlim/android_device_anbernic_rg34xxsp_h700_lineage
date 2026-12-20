@@ -1,0 +1,3 @@
+# sd75: replaced by a no-op, see patches/patch-composer-rc.py
+# The 2.2 composer exits with status 1 on every start, and SurfaceFlinger
+# asks for android.hardware.graphics.composer@2.1::IComposer/default.

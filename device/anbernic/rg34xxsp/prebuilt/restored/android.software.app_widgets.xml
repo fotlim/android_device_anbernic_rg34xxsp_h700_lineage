@@ -1,0 +1,3 @@
+<permissions>
+    <feature name="android.software.app_widgets" />
+</permissions>

@@ -1,0 +1,108 @@
+diff --git a/services/mediacodec/seccomp_policy/mediacodec-arm.policy b/services/mediacodec/seccomp_policy/mediacodec-arm.policy
+index b4a9ff6249b4d3f010323d036cb4ad312c52dcfa..e2df2489f7fd5858982e0543f0fd9443e2b7207c 100644
+--- a/services/mediacodec/seccomp_policy/mediacodec-arm.policy
++++ b/services/mediacodec/seccomp_policy/mediacodec-arm.policy
+@@ -58,6 +58,18 @@ ugetrlimit: 1
+ getdents64: 1
+ getrandom: 1
+ 
+-@include /system/etc/seccomp_policy/crash_dump.arm.policy
+ 
+-@include /system/etc/seccomp_policy/code_coverage.arm.policy
++
++# restored from crash_dump.arm include (B3 gate fix 4): needed after stripping @include
++sigreturn: 1
++getpid: 1
++gettid: 1
++recvmsg: 1
++process_vm_readv: 1
++tgkill: 1
++rt_sigaction: 1
++rt_tgsigqueueinfo: 1
++geteuid32: 1
++getgid32: 1
++getegid32: 1
++getgroups32: 1
+diff --git a/services/mediacodec/seccomp_policy/mediacodec-arm64.policy b/services/mediacodec/seccomp_policy/mediacodec-arm64.policy
+index b4a9ff6249b4d3f010323d036cb4ad312c52dcfa..e2df2489f7fd5858982e0543f0fd9443e2b7207c 100644
+--- a/services/mediacodec/seccomp_policy/mediacodec-arm64.policy
++++ b/services/mediacodec/seccomp_policy/mediacodec-arm64.policy
+@@ -58,6 +58,18 @@ ugetrlimit: 1
+ getdents64: 1
+ getrandom: 1
+ 
+-@include /system/etc/seccomp_policy/crash_dump.arm.policy
+ 
+-@include /system/etc/seccomp_policy/code_coverage.arm.policy
++
++# restored from crash_dump.arm include (B3 gate fix 4): needed after stripping @include
++sigreturn: 1
++getpid: 1
++gettid: 1
++recvmsg: 1
++process_vm_readv: 1
++tgkill: 1
++rt_sigaction: 1
++rt_tgsigqueueinfo: 1
++geteuid32: 1
++getgid32: 1
++getegid32: 1
++getgroups32: 1
+diff --git a/services/mediacodec/seccomp_policy/mediacodec-x86.policy b/services/mediacodec/seccomp_policy/mediacodec-x86.policy
+index a9d32d611ebc0f0b9aecc2ac351297b854cc5fc4..f0a7c860e4a9218d0594460583fad5d989f425ca 100644
+--- a/services/mediacodec/seccomp_policy/mediacodec-x86.policy
++++ b/services/mediacodec/seccomp_policy/mediacodec-x86.policy
+@@ -68,5 +68,3 @@ sched_yield: 1
+ getpid: 1
+ gettid: 1
+ 
+-@include /system/etc/seccomp_policy/crash_dump.x86.policy
+-@include /system/etc/seccomp_policy/code_coverage.x86.policy
+diff --git a/services/mediacodec/seccomp_policy/mediacodec-x86_64.policy b/services/mediacodec/seccomp_policy/mediacodec-x86_64.policy
+index a9d32d611ebc0f0b9aecc2ac351297b854cc5fc4..f0a7c860e4a9218d0594460583fad5d989f425ca 100644
+--- a/services/mediacodec/seccomp_policy/mediacodec-x86_64.policy
++++ b/services/mediacodec/seccomp_policy/mediacodec-x86_64.policy
+@@ -68,5 +68,3 @@ sched_yield: 1
+ getpid: 1
+ gettid: 1
+ 
+-@include /system/etc/seccomp_policy/crash_dump.x86.policy
+-@include /system/etc/seccomp_policy/code_coverage.x86.policy
+diff --git a/services/mediacodec/seccomp_policy/mediaswcodec-arm.policy b/services/mediacodec/seccomp_policy/mediaswcodec-arm.policy
+index 9058f1023c04573b155256d47d77ee0ddefff270..4961ad66179dc5cb7ca66137eceeb4f28e89c155 100644
+--- a/services/mediacodec/seccomp_policy/mediaswcodec-arm.policy
++++ b/services/mediacodec/seccomp_policy/mediaswcodec-arm.policy
+@@ -85,4 +85,3 @@ getgid32: 1
+ getegid32: 1
+ getgroups32: 1
+ 
+-@include /apex/com.android.media.swcodec/etc/seccomp_policy/code_coverage.arm.policy
+diff --git a/services/mediacodec/seccomp_policy/mediaswcodec-arm64.policy b/services/mediacodec/seccomp_policy/mediaswcodec-arm64.policy
+index 4c51a9c47b08eb7349b63f0a837e18e944c9a5eb..85fd28d7bc9ff83c69416838f7d4f069c7d87f86 100644
+--- a/services/mediacodec/seccomp_policy/mediaswcodec-arm64.policy
++++ b/services/mediacodec/seccomp_policy/mediaswcodec-arm64.policy
+@@ -79,4 +79,3 @@ getgid: 1
+ getegid: 1
+ getgroups: 1
+ 
+-@include /apex/com.android.media.swcodec/etc/seccomp_policy/code_coverage.arm64.policy
+diff --git a/services/mediacodec/seccomp_policy/mediaswcodec-x86.policy b/services/mediacodec/seccomp_policy/mediaswcodec-x86.policy
+index eb71e28cbe4c8fea25f563c865352a743a0073a1..f0a7c860e4a9218d0594460583fad5d989f425ca 100644
+--- a/services/mediacodec/seccomp_policy/mediaswcodec-x86.policy
++++ b/services/mediacodec/seccomp_policy/mediaswcodec-x86.policy
+@@ -68,5 +68,3 @@ sched_yield: 1
+ getpid: 1
+ gettid: 1
+ 
+-@include /apex/com.android.media.swcodec/etc/seccomp_policy/crash_dump.x86.policy
+-@include /apex/com.android.media.swcodec/etc/seccomp_policy/code_coverage.x86.policy
+diff --git a/services/mediacodec/seccomp_policy/mediaswcodec-x86_64.policy b/services/mediacodec/seccomp_policy/mediaswcodec-x86_64.policy
+index e72d4dbe07c61ac8b21b4fd5d648c4ab1dfe4516..f0a7c860e4a9218d0594460583fad5d989f425ca 100644
+--- a/services/mediacodec/seccomp_policy/mediaswcodec-x86_64.policy
++++ b/services/mediacodec/seccomp_policy/mediaswcodec-x86_64.policy
+@@ -68,5 +68,3 @@ sched_yield: 1
+ getpid: 1
+ gettid: 1
+ 
+-@include /apex/com.android.media.swcodec/etc/seccomp_policy/crash_dump.x86_64.policy
+-@include /apex/com.android.media.swcodec/etc/seccomp_policy/code_coverage.x86_64.policy

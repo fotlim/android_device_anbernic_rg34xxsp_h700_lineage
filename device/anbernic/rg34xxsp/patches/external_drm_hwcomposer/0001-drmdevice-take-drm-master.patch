@@ -1,0 +1,23 @@
+diff --git a/drm/drmdevice.cpp b/drm/drmdevice.cpp
+index bcb9ddd2000ea2db8621fadbbb2263462e2dd497..d9de1a224806be80b89a15ef2a06a977d1f2d63b 100644
+--- a/drm/drmdevice.cpp
++++ b/drm/drmdevice.cpp
+@@ -130,6 +130,18 @@ std::tuple<int, int> DrmDevice::Init(const char *path, int num_displays) {
+     return std::make_tuple(-ENODEV, 0);
+   }
+ 
++  // sd102: see patches/patch-drm-master.py. Become the DRM master, otherwise
++  // drmModeAtomicCommit() returns -EACCES while the fbdev console owns the
++  // CRTC and SurfaceFlinger's frames never reach the panel (boot c6b24d47:
++  // "hwc-drm-two: Failed to apply the frame composition ret=-13").
++  {
++    int mret = drmSetMaster(fd());
++    if (mret != 0)
++      ALOGE("Failed to set DRM master on %s: %s", path, strerror(errno));
++    else
++      ALOGI("Became DRM master on %s", path);
++  }
++
+   int ret = drmSetClientCap(fd(), DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1);
+   if (ret) {
+     ALOGE("Failed to set universal plane cap %d", ret);

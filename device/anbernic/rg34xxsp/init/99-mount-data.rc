@@ -1,0 +1,9 @@
+# Written by first-stage init (patches/init-first-stage-publish-ramdisk-fstab).
+#
+# The device rc mounts nothing, so /data was never mounted and post-fs-data
+# ran against the read-only system root: "mkdir() failed on
+# /data/dalvik-cache: Read-only file system", zygote could not create its
+# cache, and init gave up after four crashes. See meta-first-stage-publish.txt
+# on /metadata for what this boot managed to publish.
+on fs
+    mount_all /vendor/etc/fstab.rg34xxsp
