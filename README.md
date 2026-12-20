@@ -3,6 +3,8 @@
 > 给 Allwinner H700 翻盖掌机 **RG34XX-SP** 做的 **LineageOS 18.1 / Android 11** 设备树 + 内核 DTS。
 > 官方没有 Android BSP，所以这份东西是从 mainline Linux + ROCKNIX 的 H700 支持反推、
 > 再用真机（Anbernic 原厂 Ubuntu 固件）逐项校验出来的。
+>
+> **毕业报告： [`docs/B3-GRADUATION-REPORT.md`](docs/B3-GRADUATION-REPORT.md)**（v1.0 日用实机毕业；v1.1 第三方 clean-build 待办见报告 §2）
 
 ## 当前状态：B3 / sd198 最终版（2026-12-20）
 

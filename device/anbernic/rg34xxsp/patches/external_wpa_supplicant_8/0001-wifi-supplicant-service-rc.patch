@@ -1,1 +1,16 @@
-B3 migrated 4 DIFF: wifi.supplicant-service.rc = kWpaSupplicantRc
+diff --git a/wpa_supplicant/hidl/1.3/android.hardware.wifi.supplicant-service.rc b/wpa_supplicant/hidl/1.3/android.hardware.wifi.supplicant-service.rc
+index 3cf2500a8bfcb09fc6f23bf8d09c9cf630f5486e..fc66c86b7a4ff27e83c158939ffc862b232ae4ce 100644
+--- a/wpa_supplicant/hidl/1.3/android.hardware.wifi.supplicant-service.rc
++++ b/wpa_supplicant/hidl/1.3/android.hardware.wifi.supplicant-service.rc
+@@ -1,10 +1,4 @@
+-service wpa_supplicant /vendor/bin/hw/wpa_supplicant \
+-    -O/data/vendor/wifi/wpa/sockets -dd \
+-    -g@android:wpa_wlan0
+-    #   we will start as root and wpa_supplicant will switch to user wifi
+-    #   after setting up the capabilities required for WEXT
+-    #   user wifi
+-    #   group wifi inet keystore
++service wpa_supplicant /vendor/bin/hw/wpa_supplicant -O/data/vendor/wifi/wpa/sockets -dd -g@android:wpa_wlan0
+     interface android.hardware.wifi.supplicant@1.0::ISupplicant default
+     interface android.hardware.wifi.supplicant@1.1::ISupplicant default
+     interface android.hardware.wifi.supplicant@1.2::ISupplicant default

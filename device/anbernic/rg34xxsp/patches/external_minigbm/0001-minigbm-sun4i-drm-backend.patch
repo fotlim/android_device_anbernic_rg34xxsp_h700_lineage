@@ -1,1 +1,170 @@
-B3 export placeholder: external/minigbm sun4i-drm backend (from patches/minigbm/minigbm-graphics.patch + sun4i.c)
+diff --git a/Android.bp b/Android.bp
+index 02e8e5de0f1177bc1a83522b4d5ab43aeb929750..d456ef39c634247b3ee8334e263257f9f1da981c 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -19,6 +19,7 @@ cc_defaults {
+         "nouveau.c",
+         "radeon.c",
+         "rockchip.c",
++        "sun4i.c",
+         "tegra.c",
+         "udl.c",
+         "vc4.c",
+@@ -106,6 +107,11 @@ cc_library_shared {
+     name: "gralloc.minigbm",
+     defaults: ["minigbm_cros_gralloc_defaults"],
+     srcs: ["cros_gralloc/gralloc0/gralloc0.cc"],
++    // hw_get_module() only looks in <lib>/hw, so without this the module
++    // lands in /vendor/lib64 and the loader silently falls back to the
++    // AOSP gralloc.default stub, which hands out /dev/fb0 memory instead
++    // of dma-bufs the display engine can scan.
++    relative_install_path: "hw",
+ }
+ 
+ cc_library_shared {
+diff --git a/drv.c b/drv.c
+index 636cd07f1b8985b19795ff2bde2932171e058947..f0adca11327ba679e20f1e7e2e397a458e5f8173 100644
+--- a/drv.c
++++ b/drv.c
+@@ -60,6 +60,7 @@ extern const struct backend backend_synaptics;
+ #ifdef DRV_TEGRA
+ extern const struct backend backend_tegra;
+ #endif
++extern const struct backend backend_sun4i;
+ extern const struct backend backend_udl;
+ #ifdef DRV_VC4
+ extern const struct backend backend_vc4;
+@@ -114,6 +115,7 @@ static const struct backend *drv_get_backend(int fd)
+ 		&backend_tegra,
+ #endif
+ 		&backend_udl,
++		&backend_sun4i,
+ #ifdef DRV_VC4
+ 		&backend_vc4,
+ #endif
+diff --git a/sun4i.c b/sun4i.c
+new file mode 100755
+index 0000000000000000000000000000000000000000..2895053bfedefd40bdb658fc59aef36a22755171
+--- /dev/null
++++ b/sun4i.c
+@@ -0,0 +1,120 @@
++/*
++ * Copyright 2026 The LineageOS RG34XXSP port.
++ *
++ * Use of this source code is governed by a BSD-style license that can be
++ * found in the LICENSE file.
++ */
++
++/*
++ * Allwinner sun4i/sun8i/sun50i display engine ("sun4i-drm").
++ *
++ * This backend exists because the display controller is the only DRM device on
++ * this SoC that owns memory the display engine can scan out: it is a
++ * DRM_GEM_DMA driver, so DRM_IOCTL_MODE_CREATE_DUMB hands back a physically
++ * contiguous buffer that can be exported as a dma-buf and imported by anyone
++ * else on the system.  The Mali GPU (panfrost) is a render-only node with
++ * shmem-backed objects and no dumb buffer support.
++ */
++
++#include <errno.h>
++#include <stdint.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <xf86drm.h>
++
++#include "drv_priv.h"
++#include "helpers.h"
++#include "util.h"
++
++/*
++ * The display engine handles the usual RGB formats; the frontend/backend pair
++ * additionally does YUV, which is what the video decoder hands to the composer.
++ */
++static const uint32_t scanout_render_formats[] = {
++	DRM_FORMAT_ARGB8888, DRM_FORMAT_XRGB8888, DRM_FORMAT_ABGR8888,
++	DRM_FORMAT_XBGR8888, DRM_FORMAT_RGB565,   DRM_FORMAT_BGR565,
++};
++
++static const uint32_t texture_only_formats[] = {
++	DRM_FORMAT_R8, DRM_FORMAT_NV12, DRM_FORMAT_NV21, DRM_FORMAT_YVU420,
++	DRM_FORMAT_YVU420_ANDROID,
++};
++
++static int sun4i_init(struct driver *drv)
++{
++	drv_add_combinations(drv, scanout_render_formats, ARRAY_SIZE(scanout_render_formats),
++			     &LINEAR_METADATA, BO_USE_RENDER_MASK | BO_USE_SCANOUT);
++
++	drv_add_combinations(drv, texture_only_formats, ARRAY_SIZE(texture_only_formats),
++			     &LINEAR_METADATA, BO_USE_TEXTURE_MASK);
++
++	return drv_modify_linear_combinations(drv);
++}
++
++static uint32_t sun4i_resolve_format(struct driver *drv, uint32_t format, uint64_t flags)
++{
++	switch (format) {
++	case DRM_FORMAT_FLEX_IMPLEMENTATION_DEFINED:
++		/* Same workaround the other software-ish backends carry. */
++		return DRM_FORMAT_XBGR8888;
++	case DRM_FORMAT_FLEX_YCbCr_420_888:
++		return DRM_FORMAT_YVU420;
++	default:
++		return format;
++	}
++}
++
++/*
++ * drv_dumb_bo_create() asks the kernel for a dumb buffer, which for this driver
++ * is drm_sun4i_gem_dumb_create(): it aligns the pitch to 2 (the frontend only
++ * takes even pitches for YUV) and allocates a contiguous DMA object.
++ *
++ * BUT the Mali-G31 panfrost driver (arch >= 7) refuses to import a dma-buf
++ * whose row stride is not aligned to format_minimum_alignment(), which is 64
++ * bytes for RGB (see mesa src/panfrost/lib/pan_layout.c).  A 2-aligned dumb
++ * pitch fails that check for any width that is not a multiple of 16 px (32bpp)
++ * or 32 px (16bpp), producing:
++ *     MESA: panfrost: rejecting image due to unsupported offset or stride alignment
++ * and every HWUI/RenderEngine EGLImage import of such a layer fails (black
++ * dialogs, Apps crash, GPU composition falls back).  So allocate the dumb
++ * buffer wide enough that the kernel-computed pitch is 64-byte aligned, while
++ * leaving bo->meta.width at the requested width (drv.c already set it); only
++ * the stride/pitch grows.
++ */
++static int sun4i_bo_create(struct bo *bo, uint32_t width, uint32_t height,
++			   uint32_t format, uint64_t use_flags)
++{
++	uint32_t aligned_width = width;
++
++	switch (format) {
++	case DRM_FORMAT_ARGB8888:
++	case DRM_FORMAT_XRGB8888:
++	case DRM_FORMAT_ABGR8888:
++	case DRM_FORMAT_XBGR8888:
++	case DRM_FORMAT_RGBA8888:
++	case DRM_FORMAT_BGRA8888:
++		/* 32 bpp: pitch = width*4 must be 64B aligned -> width % 16 == 0 */
++		aligned_width = ALIGN(width, 16);
++		break;
++	case DRM_FORMAT_RGB565:
++	case DRM_FORMAT_BGR565:
++		/* 16 bpp: pitch = width*2 must be 64B aligned -> width % 32 == 0 */
++		aligned_width = ALIGN(width, 32);
++		break;
++	default:
++		break;
++	}
++
++	return drv_dumb_bo_create(bo, aligned_width, height, format, use_flags);
++}
++
++const struct backend backend_sun4i = {
++	.name = "sun4i-drm",
++	.init = sun4i_init,
++	.bo_create = sun4i_bo_create,
++	.bo_destroy = drv_dumb_bo_destroy,
++	.bo_import = drv_prime_bo_import,
++	.bo_map = drv_dumb_bo_map,
++	.bo_unmap = drv_bo_munmap,
++	.resolve_format = sun4i_resolve_format,
++};

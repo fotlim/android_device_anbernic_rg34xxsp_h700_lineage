@@ -1,0 +1,13 @@
+diff --git a/drm/drmserver/drmserver.rc b/drm/drmserver/drmserver.rc
+index de46fb92e7b0870df1046d244c8e035210f0576c..2fc61cab2411c16c2e90749d71286e15a91c07c6 100644
+--- a/drm/drmserver/drmserver.rc
++++ b/drm/drmserver/drmserver.rc
+@@ -1,5 +1,5 @@
+ service drm /system/bin/drmserver
+-    class main
+-    user drm
+-    group drm system inet drmrpc readproc
++    class core
++    user root
++    group root
+     writepid /dev/cpuset/foreground/tasks

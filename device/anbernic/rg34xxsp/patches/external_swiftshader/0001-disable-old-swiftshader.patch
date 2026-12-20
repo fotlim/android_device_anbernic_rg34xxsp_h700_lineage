@@ -1,0 +1,22 @@
+diff --git a/src/Android.bp b/src/Android.bp
+index 9ba4c5c6f8354590410a729fdef7dd98085344ea..3b9ac781977f1260376c353437c39b6fa0f1840c 100644
+--- a/src/Android.bp
++++ b/src/Android.bp
+@@ -391,6 +391,8 @@ cc_defaults {
+ 
+ cc_library_shared {
+     name: "libEGL_swiftshader",
++    // sd185-b2: disabled old SwiftShader (replaced by Mesa 23.3.6 prebuilt).
++    enabled: false,
+ 
+     defaults: [
+         "libEGL_swiftshader_defaults",
+@@ -503,6 +505,8 @@ cc_defaults {
+ 
+ cc_library_shared {
+     name: "libGLESv2_swiftshader",
++    // sd185-b2: disabled old SwiftShader (replaced by Mesa 23.3.6 prebuilt).
++    enabled: false,
+ 
+     defaults: [
+         "libGLESv2_swiftshader_defaults",

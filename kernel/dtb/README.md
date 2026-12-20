@@ -4,8 +4,8 @@
 
 | 文件 | 大小 | 用途 |
 | --- | --- | --- |
-| `sun50i-h700-anbernic-rg34xx-sp.dtb` | 50,448 B | **上机用的就是这个**（v1 面板） |
-| `sun50i-h700-anbernic-rg34xx-sp-v2-panel.dtb` | 50,460 B | 面板换版（v2）时用 |
+| `sun50i-h700-anbernic-rg34xx-sp.dtb` | 50,629 B | **上机用的就是这个**（v1 面板） |
+| `sun50i-h700-anbernic-rg34xx-sp-v2-panel.dtb` | 50,641 B | 面板换版（v2）时用 |
 | `rocknix-rg34xx-sp-reference.dts` | 58,899 B | 上面两个 dtb 的反编译文本，只读参考，不参与编译 |
 
 ## 出处
@@ -22,9 +22,12 @@ ROCKNIX-H700.aarch64-20261101-DDR3.img.gz        (1.2 GB, ROCKNIX/distribution r
 
 - 选 DDR3 那一版是因为本机内存是 LPDDR3 —— 之前实测 `MemTotal 996480 kB`，与 ROCKNIX 的
   `overlays/sun50i-h700-anbernic-rg35xx-2024-ddr3.dtbo` 对应。
-- sha256：
-  - `f7fe1d6e1099b4db46f4bdb9fe73d2ed9cdd0c52da69465f932971bd8da99f58`  v1 面板
-  - `345e4cd1477c3137b391b2e013401dc1b4a881bd22d32204686c185770c1bc54`  v2 面板
+- sha256（2026-12-20 现役版，与 `release-b3-final` 同）：
+  - `94f271306e3569f555e02f2a4d1eee10899fd9c6ac74b81564c7669039b40386`  v1 面板
+  - `0b51659c7cac6c9e59ae71d90c8268624e103984b79596b7f8abee362bad1270`  v2 面板
+- 原始 ROCKNIX 件为 50,448 / 50,460 B（旧 sha `f7fe1d6e…` / `345e4cd1…`）。后来按
+  `docs/USB-ADB-NOTES.md` 用 fdtput 把两份 DTB 的 `usb@5100000` `dr_mode` 从 `otg` 改为
+  `peripheral`（dtc 反编译 diff 仅此一个属性），本目录已同步为修订后的现役版。
 - 这份 dtb 的 `compatible` 是 `anbernic,rg34xx-sp`，与 `docs/HARDWARE.md` 里记的真机值一致；
   面板节点 `compatible = "anbernic,rg34xx-sp-panel", "panel-mipi-dpi-spi"`，正好匹配我们编进
   Image 的 `panel-mipi` 驱动（`CONFIG_DRM_PANEL_MIPI=y`）。

@@ -1,0 +1,30 @@
+diff --git a/config/preloaded-classes b/config/preloaded-classes
+index 0bac2d1a7a5df42385ff3a2e126b028ee7fa3b98..e12c13c53af86aba59aef4dc0e89ffb969b9ec51 100644
+--- a/config/preloaded-classes
++++ b/config/preloaded-classes
+@@ -5224,25 +5224,6 @@ android.provider.Telephony$ThreadsColumns
+ android.provider.UserDictionary$Words
+ android.provider.VoicemailContract$Status
+ android.provider.VoicemailContract$Voicemails
+-android.renderscript.Allocation
+-android.renderscript.BaseObj
+-android.renderscript.Element$1
+-android.renderscript.Element$DataKind
+-android.renderscript.Element$DataType
+-android.renderscript.Element
+-android.renderscript.RSDriverException
+-android.renderscript.RSIllegalArgumentException
+-android.renderscript.RSInvalidStateException
+-android.renderscript.RSRuntimeException
+-android.renderscript.RenderScript$ContextType
+-android.renderscript.RenderScript$MessageThread
+-android.renderscript.RenderScript$RSErrorHandler
+-android.renderscript.RenderScript$RSMessageHandler
+-android.renderscript.RenderScript
+-android.renderscript.RenderScriptCacheDir
+-android.renderscript.Script
+-android.renderscript.ScriptIntrinsic
+-android.renderscript.ScriptIntrinsicBlur
+ android.security.AttestedKeyPair
+ android.security.Credentials
+ android.security.FileIntegrityManager
