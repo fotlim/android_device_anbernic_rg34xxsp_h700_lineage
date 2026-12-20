@@ -1,4 +1,6 @@
 #!/bin/bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 # Build the hwcomposer 2.1 service and the hwcomposer probe, then install both
 # where the initrd's vendor overlay picks them up.
 #
@@ -22,9 +24,9 @@ set -e
 # `m ... | tail` hides a failed build behind tail's exit status; see the same
 # fix in tools/build-wifi-stub.sh.
 set -o pipefail
-A=${1:-/root/android/lineage}
-REPO=${REPO:-/root/repo}
-EMBED=${2:-/root/initramfs-embed}
+A=${1:-$AOSP_TREE}
+REPO=${REPO:-$REPO_DIR}
+EMBED=${2:-$INITRAMFS_DIR}
 SRC="$A/hardware/libhardware/dsh-hwcprobe"
 PROD="$A/out/target/product/rg34xxsp/vendor/bin/hw"
 OUT_EMBED="$EMBED/vendor-overlay/bin/hw"

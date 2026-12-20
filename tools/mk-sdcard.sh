@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 # SPDX-License-Identifier: Apache-2.0
 #
 # mk-sdcard.sh -- build a bootable Android SD-card *image* for the
@@ -163,7 +165,7 @@ done
 SIMG2IMG=""
 for c in "$(command -v simg2img 2>/dev/null || true)" \
          "${PRODUCT_OUT%/rg34xxsp}/../../../../host/linux-x86/bin/simg2img" \
-         "/root/android/lineage/out/host/linux-x86/bin/simg2img"; do
+         "$AOSP_TREE/out/host/linux-x86/bin/simg2img"; do
     [ -n "$c" ] && [ -x "$c" ] && { SIMG2IMG="$c"; break; }
 done
 

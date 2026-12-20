@@ -27,7 +27,7 @@ git checkout FETCH_HEAD
 
 **mainline 的 `sun50i-h616.dtsi` 里没有显示引擎、PWM、HDMI 节点**，而面板、
 背光、手柄驱动也都不在 mainline。全部依赖来自
-`ROCKNIX/distribution` → `projects/ROCKNIX/devices/H700/patches/linux/`（共 31 个）：
+`ROCKNIX/distribution` → `projects/ROCKNIX/devices/H700/patches/linux/`（共 31 个文件，其中 0157 已 disabled；脚本实际启用 30 个）：
 
 | 补丁 | 作用 | 对本机是否关键 |
 |---|---|---|
@@ -54,7 +54,7 @@ git checkout FETCH_HEAD
 > 本机的音频走 `sunxi-snd-codec`，不需要它。
 
 最省事的做法不是手工 `git apply`，而是直接用 ROCKNIX 的构建流程（它会在编译前自动
-把这 31 个补丁按顺序打上），然后把本仓库的 DTS 一起丢进去。
+把这 30 个启用补丁按顺序打上），然后把本仓库的 DTS 一起丢进去。
 
 ## 3. 本目录的 DTS（include 式，不是从零手写）
 

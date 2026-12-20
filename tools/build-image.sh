@@ -1,4 +1,6 @@
 #!/bin/bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 # build-image.sh - 把 initramfs-embed 打进内核 Image，产出一版可直接写卡的文件。
 #
 # 为什么需要它：sd31 之后每一版 Image 都是「内核 + 内建 initramfs」，而
@@ -12,15 +14,15 @@
 # 用法：
 #   tools/build-image.sh                 # 版本号 sdNN 从 --version 推不出时用日期
 #   VERSION=sd50 tools/build-image.sh
-#   KERNEL=/root/rg34xxsp-kernel/linux INITRAMFS=/root/initramfs-embed tools/build-image.sh
+#   KERNEL=$KERNEL_DIR INITRAMFS=$INITRAMFS_DIR tools/build-image.sh
 #
-# 产物：/root/artifacts/Image.<VERSION>，并拷一份到 Windows 的 Downloads。
+# 产物：$ARTIFACTS_DIR/Image.<VERSION>，并拷一份到 Windows 的 Downloads。
 set -e
-WS=${WS:-/mnt/c/Users/LinOcean/Documents/deepseek-harness/default-workspace}
-KERNEL=${KERNEL:-/root/rg34xxsp-kernel/linux}
-INITRAMFS=${INITRAMFS:-/root/initramfs-embed}
-ART=${ART:-/root/artifacts}
-DL=${DL:-/mnt/c/Users/LinOcean/Downloads}
+WS=${WS:-$WORKSPACE_DIR}
+KERNEL=${KERNEL:-$KERNEL_DIR}
+INITRAMFS=${INITRAMFS:-$INITRAMFS_DIR}
+ART=${ART:-$ARTIFACTS_DIR}
+DL=${DL:-$DOWNLOADS_DIR}
 JOBS=${JOBS:-4}
 VERSION=${VERSION:-sd$(date +%m%d%H%M)}
 CROSS=${CROSS:-aarch64-linux-gnu-}
@@ -37,7 +39,7 @@ cd "$KERNEL"
 # olddefconfig 会静默丢掉依赖不满足的符号，所以每次都断言，不要靠记忆。
 bad=0
 for want in \
-	'CONFIG_INITRAMFS_SOURCE="/root/initramfs-embed"' \
+	'CONFIG_INITRAMFS_SOURCE="'$INITRAMFS_DIR'"' \
 	'CONFIG_QFMT_V2=y' \
 	'CONFIG_QUOTA_TREE=y' \
 	'CONFIG_QUOTACTL=y' \

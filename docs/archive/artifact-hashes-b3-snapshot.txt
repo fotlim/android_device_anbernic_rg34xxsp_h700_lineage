@@ -1,3 +1,7 @@
+# HISTORICAL SNAPSHOT — recorded on the original development host (not a portable manifest).
+# Archived 2026-12-20 (v1.1-M1). Paths below are the old local layout only.
+# Portable verification: tools/verify-artifacts.sh with AOSP_TREE/INITRAMFS_DIR/
+# OUT_STAGE_DIR/ARTIFACTS_DIR environment variables.
 303874a0f204b1acf87cb6f90077743b2145d46eb971b74279d418ce2229c201  /root/initramfs-embed/init
 f42e9fdadfc0633db4496055662db0d0355e4b71d73c0ee7e3436bd59ccf8b23  /root/initramfs-embed/init.android
 780b5dfd48392ebf29e94f62b87aaa7597a123c66e69588d71d8ef64d2302bc1  /root/initramfs-embed/vendor-overlay/lib64/hw/gralloc.minigbm.so

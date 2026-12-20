@@ -1,4 +1,6 @@
 #!/bin/bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 # Prove that patches/apply.sh reproduces exactly the first_stage_init.cpp the
 # card is running, starting from the file git has (337 lines, nothing applied).
 #
@@ -7,11 +9,11 @@
 # to the previous build and the card quietly tests the old code. That happened
 # twice (the health entry, and the empty .so list), so make it a command.
 #
-#   verify-patch-chain.sh [tree]      default /root/android/lineage
+#   verify-patch-chain.sh [tree]      default $AOSP_TREE
 set -e
 
-A=${1:-/root/android/lineage}
-REPO=${REPO:-/root/repo}
+A=${1:-$AOSP_TREE}
+REPO=${REPO:-$REPO_DIR}
 F=init/first_stage_init.cpp
 
 cd "$A/system/core"

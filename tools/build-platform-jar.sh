@@ -1,4 +1,6 @@
 #!/bin/bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 # Build the patched LineageSDK jar and stage it for the /system/framework overlay.
 #
 # patches/patch-lineage-wifi-npe.py adds the null guard that stops
@@ -11,9 +13,9 @@ set -e
 # `m ... | tail` would hide a failed build (the same trap that shipped stale
 # binaries twice); see tools/build-wifi-stub.sh.
 set -o pipefail
-A=${1:-/root/android/lineage}
-REPO=${REPO:-/root/repo}
-EMBED=${2:-/root/initramfs-embed}
+A=${1:-$AOSP_TREE}
+REPO=${REPO:-$REPO_DIR}
+EMBED=${2:-$INITRAMFS_DIR}
 PROD="$A/out/target/product/rg34xxsp/system/framework/org.lineageos.platform.jar"
 DST="$EMBED/system-overlay/framework/org.lineageos.platform.jar"
 
@@ -22,7 +24,7 @@ python3 "$REPO/patches/patch-lineage-wifi-npe.py"
 
 echo "=== build org.lineageos.platform ==="
 cd "$A"
-export CCACHE_DIR=/root/.ccache
+export CCACHE_DIR=$CCACHE_DIR
 mkdir -p "$CCACHE_DIR/tmp"
 source build/envsetup.sh >/dev/null 2>&1 || true
 lunch lineage_rg34xxsp-userdebug >/dev/null 2>&1 || true

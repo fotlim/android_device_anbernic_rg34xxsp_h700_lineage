@@ -15,7 +15,8 @@ set -euo pipefail
 
 REV="03e2778d1f11de9260543f969e9e888a1c2bf830"   # Linux 7.1.2，ROCKNIX 的 pin
 PKG_URL="https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git"
-PATCH_BASE="https://raw.githubusercontent.com/ROCKNIX/distribution/next/projects/ROCKNIX/devices/H700/patches/linux"
+ROCKNIX_PATCH_COMMIT="${ROCKNIX_PATCH_COMMIT:-c0ab3dcbf77cc0091e29587c7a651434b6c10584}"
+PATCH_BASE="https://raw.githubusercontent.com/ROCKNIX/distribution/$ROCKNIX_PATCH_COMMIT/projects/ROCKNIX/devices/H700/patches/linux"
 WORK="${WORK:-/tmp/rg34xxsp-verify}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$WORK/linux"

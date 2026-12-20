@@ -5,6 +5,7 @@
 > 再用真机（Anbernic 原厂 Ubuntu 固件）逐项校验出来的。
 >
 > **毕业报告： [`docs/B3-GRADUATION-REPORT.md`](docs/B3-GRADUATION-REPORT.md)**（v1.0 日用实机毕业；v1.1 第三方 clean-build 待办见报告 §2）
+> **v1.1-M1 报告： [`docs/V1.1-M1-REPORT.md`](docs/V1.1-M1-REPORT.md)**（公开仓库脱敏、路径参数化、外部依赖锁定与 M2 预审）
 
 ## 当前状态：B3 / sd198 最终版（2026-12-20）
 

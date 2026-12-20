@@ -29,7 +29,7 @@ cd /root/android/lineage && source build/envsetup.sh \
   && lunch lineage_rg34xxsp-userdebug && mka droid
 
 # 重做卡镜像（会自己 simg2img 并把 Image/dtb 摆进 FAT）
-cd /mnt/c/Users/LinOcean/Documents/deepseek-harness/default-workspace/anbernic-rg34xxsp
+cd /mnt/c/Users/<user>/Documents/<workspace>/default-workspace/anbernic-rg34xxsp
 ./tools/mk-sdcard.sh --out /root/rg34xxsp-sd.img --total-gib 8 --force
 ```
 

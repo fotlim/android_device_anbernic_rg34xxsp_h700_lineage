@@ -83,7 +83,7 @@ pkill -9 -f 'repo-dir=.*android/lineage'
 ## 2. 编内核（Android 版）
 
 一条命令：`./tools/build-kernel.sh`（`JOBS=12`、`WORK=~/rg34xxsp-kernel` 可调）。
-它在真实内核树上把 31 个 ROCKNIX 补丁打上、注入三处脚手架、拿 ROCKNIX 的 H700 全量
+它在真实内核树上把 30 个启用的 ROCKNIX 补丁打上（0157 已 disabled）、注入三处脚手架、拿 ROCKNIX 的 H700 全量
 `linux.aarch64.conf` 当 base 合并本仓库 `kernel/fragment.config`，最后产出 `out/Image` + 两个 DTB。
 
 **实测已验证**（本机 WSL，12 线程）：
@@ -98,7 +98,7 @@ pkill -9 -f 'repo-dir=.*android/lineage'
 
 - 基线：**Linux 7.1.2** = torvalds `03e2778d1f11de9260543f969e9e888a1c2bf830`
   （ROCKNIX 的 `packages/linux/package.mk` 就 pin 这个 commit）
-- 打 ROCKNIX 的 31 个 H700 补丁（`projects/ROCKNIX/devices/H700/patches/linux/`）
+- 打 ROCKNIX 的 30 个启用 H700 补丁（0157 已 disabled）（`projects/ROCKNIX/devices/H700/patches/linux/`）
 - 叠加 `kernel/fragment.config`
 - DTS 用本仓库的 `kernel/dts/sun50i-h700-anbernic-rg34xx-sp.dts`
 

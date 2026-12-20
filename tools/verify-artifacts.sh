@@ -1,36 +1,38 @@
 #!/bin/bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 # Record or verify the sha256 of every artefact this project puts inside WSL.
 #
-# Why: the Android tree, the initramfs staging dir and /root/artifacts all live
+# Why: the Android tree, the initramfs staging dir and $ARTIFACTS_DIR all live
 # in WSL, which other conversations also use. A quiet change there costs a boot
 # cycle to notice, so keep a baseline and compare against it.
 #
-#   tools/verify-artifacts.sh            # compare with tools/artifact-hashes.txt
+#   tools/verify-artifacts.sh            # compare with docs/archive/artifact-hashes-b3-snapshot.txt
 #   tools/verify-artifacts.sh --write    # (re)write the baseline
 #
 # Read-only unless --write is given.
 set -u
 
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-BASE="$HERE/tools/artifact-hashes.txt"
+BASE="$HERE/docs/archive/artifact-hashes-b3-snapshot.txt"
 
 LIST=(
-	/root/initramfs-embed/init
-	/root/initramfs-embed/init.android
-	/root/initramfs-embed/vendor-overlay/lib64/hw/gralloc.minigbm.so
-	/root/initramfs-embed/vendor-overlay/lib64/hw/android.hardware.graphics.mapper@4.0-impl.minigbm.so
-	/root/initramfs-embed/vendor-overlay/lib64/hw/android.hardware.health@2.0-impl-2.1.so
-	/root/initramfs-embed/vendor-overlay/bin/hw/android.hardware.graphics.allocator@4.0-service.minigbm
-	/root/initramfs-embed/vendor-overlay/bin/hw/android.hardware.graphics.composer@2.1-service
-	/root/initramfs-embed/vendor-overlay/bin/hw/dsh-hwcprobe
-	/root/initramfs-embed/vendor-overlay/bin/hw/dsh-wifi-stub
-	/root/initramfs-embed/vendor-overlay/lib64/hw/memtrack.default.so
-	/root/initramfs-embed/vendor-overlay/lib64/hw/android.hardware.memtrack@1.0-impl.so
-	/mnt/f/rg34xxsp/initrd.img
-	/root/artifacts/Image.sd83
-	/root/android/lineage/out/target/product/rg34xxsp/system.img
-	/root/android/lineage/out/target/product/rg34xxsp/super.img
-	/root/android/lineage/out/target/product/rg34xxsp/vendor.img
+	$INITRAMFS_DIR/init
+	$INITRAMFS_DIR/init.android
+	$INITRAMFS_DIR/vendor-overlay/lib64/hw/gralloc.minigbm.so
+	$INITRAMFS_DIR/vendor-overlay/lib64/hw/android.hardware.graphics.mapper@4.0-impl.minigbm.so
+	$INITRAMFS_DIR/vendor-overlay/lib64/hw/android.hardware.health@2.0-impl-2.1.so
+	$INITRAMFS_DIR/vendor-overlay/bin/hw/android.hardware.graphics.allocator@4.0-service.minigbm
+	$INITRAMFS_DIR/vendor-overlay/bin/hw/android.hardware.graphics.composer@2.1-service
+	$INITRAMFS_DIR/vendor-overlay/bin/hw/dsh-hwcprobe
+	$INITRAMFS_DIR/vendor-overlay/bin/hw/dsh-wifi-stub
+	$INITRAMFS_DIR/vendor-overlay/lib64/hw/memtrack.default.so
+	$INITRAMFS_DIR/vendor-overlay/lib64/hw/android.hardware.memtrack@1.0-impl.so
+	$OUT_STAGE_DIR/initrd.img
+	$ARTIFACTS_DIR/Image.sd83
+	$AOSP_TREE/out/target/product/rg34xxsp/system.img
+	$AOSP_TREE/out/target/product/rg34xxsp/super.img
+	$AOSP_TREE/out/target/product/rg34xxsp/vendor.img
 )
 
 current() {

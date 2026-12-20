@@ -1,7 +1,9 @@
 #!/bin/bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 # Copy this repository's device tree into the Android build tree.
 #
-# Why this exists: /root/android/lineage/device/anbernic/rg34xxsp is a **real
+# Why this exists: $AOSP_TREE/device/anbernic/rg34xxsp is a **real
 # directory**, not a symlink to this checkout. Editing lineage_rg34xxsp.mk or
 # device.mk here does nothing until it is copied in, and the symptom is silent:
 # kati sees no change, ninja prints "no work to do", and the image keeps the old
@@ -11,10 +13,10 @@
 # tools/build.sh does the same rsync as part of a full build; use this script
 # when you only changed the device tree and want to rebuild one target.
 #
-# Usage:  sync-device-tree.sh [android-tree]        (default /root/android/lineage)
+# Usage:  sync-device-tree.sh [android-tree]        (default $AOSP_TREE)
 set -e
 
-TREE=${1:-/root/android/lineage}
+TREE=${1:-$AOSP_TREE}
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 SRC="$HERE/device/anbernic/rg34xxsp/"
 DST="$TREE/device/anbernic/rg34xxsp/"

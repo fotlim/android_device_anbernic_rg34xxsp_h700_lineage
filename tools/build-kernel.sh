@@ -1,4 +1,6 @@
 #!/bin/bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 # build-kernel.sh - 在 WSL/Linux 上给 RG34XX-SP 编一个 Android 能用的 Image + DTB。
 #
 # 为什么这么做：
@@ -27,14 +29,20 @@ set -euo pipefail
 
 REV="${REV:-03e2778d1f11de9260543f969e9e888a1c2bf830}"   # Linux 7.1.2 = ROCKNIX 的 pin
 PKG_URL="https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git"
-RK_BASE="https://raw.githubusercontent.com/ROCKNIX/distribution/next/projects/ROCKNIX/devices/H700"
-CONF_URL="$RK_BASE/linux/linux.aarch64.conf"
+# v1.1-M1: immutable ROCKNIX snapshots (no floating branch URL).
+# Patches: every one of the 30 H700 + 3 mainline files at this commit is sha256-
+# identical to the verified local kernel work-tree patch cache.
+ROCKNIX_PATCH_COMMIT="${ROCKNIX_PATCH_COMMIT:-c0ab3dcbf77cc0091e29587c7a651434b6c10584}"
+# Config: this commit's H700 linux.aarch64.conf is sha256-identical to the
+# verified local base.config (221,836 B).
+ROCKNIX_CONF_COMMIT="${ROCKNIX_CONF_COMMIT:-54d9e2e1a62f8a0eb8affbbb3fce17b439f0ced4}"
+RK_BASE="https://raw.githubusercontent.com/ROCKNIX/distribution/$ROCKNIX_PATCH_COMMIT/projects/ROCKNIX/devices/H700"
+CONF_URL="https://raw.githubusercontent.com/ROCKNIX/distribution/$ROCKNIX_CONF_COMMIT/projects/ROCKNIX/devices/H700/linux/linux.aarch64.conf"
 PATCH_BASE="$RK_BASE/patches/linux"
 # 还有一组「所有设备通用」的 mainline 补丁，放在 packages/linux/patches/mainline。
 # 其中 0004 定义了 joypad_input_g —— 树外手柄驱动 extern 引用的就是它，缺了编不过。
-ML_BASE="https://raw.githubusercontent.com/ROCKNIX/distribution/next/projects/ROCKNIX/packages/linux/patches/mainline"
-JOYPAD_REV="005033d1ddd8746c771f2c81f1174f2d892541c9"
-WORK="${WORK:-$HOME/rg34xxsp-kernel}"
+ML_BASE="https://raw.githubusercontent.com/ROCKNIX/distribution/$ROCKNIX_PATCH_COMMIT/projects/ROCKNIX/packages/linux/patches/mainline"
+WORK="${WORK:-$KERNEL_WORK}"
 JOBS="${JOBS:-$(nproc)}"
 CROSS="${CROSS:-aarch64-linux-gnu-}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"

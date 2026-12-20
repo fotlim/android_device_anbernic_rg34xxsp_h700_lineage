@@ -777,7 +777,7 @@ LineageOS 18.1 在 RG34XXSP 上已经**跑到 Android 第二阶段 init 的 `pos
 ## 2. 仓库与工作树（注意：路径已变）
 
 ```
-仓库      C:\Users\LinOcean\Documents\deepseek-harness\rg34xxsp开发日志\anbernic-rg34xxsp
+仓库      C:\Users\<user>\Documents\<workspace>\rg34xxsp开发日志\anbernic-rg34xxsp
           （2026-11-18 从 default-workspace\03_WSA与安卓\ 迁出；WSL /root/repo 已同步指向此处）
 Android   WSL /root/android/lineage            （AOSP 树，super.img 就在这里出）
 内核树    WSL /root/rg34xxsp-kernel/linux      （Linux 7.1.2 + ROCKNIX 补丁；**/tmp/lk-rocknix 已不存在**）
@@ -1016,7 +1016,7 @@ make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j4 Image
 VERSION=sd49 tools/build-image.sh
 ```
 
-它做四件事：断言 `.config`（`INITRAMFS_SOURCE` + quota 四项 + panfrost/sun4i + SELinux + binderfs）、清掉旧 initramfs 产物强制重打、编 `Image`、**断言 6 个标记串**（`stage 9: about to execl`、`wdt: wrote 0x16aa0000`、`console: framebuffer console unbound`、`pmap.txt`、`publish: `、`sun4i-drm`），最后落到 `/root/artifacts/Image.sd49` 与 `C:\Users\LinOcean\Downloads\Image.sd49`。
+它做四件事：断言 `.config`（`INITRAMFS_SOURCE` + quota 四项 + panfrost/sun4i + SELinux + binderfs）、清掉旧 initramfs 产物强制重打、编 `Image`、**断言 6 个标记串**（`stage 9: about to execl`、`wdt: wrote 0x16aa0000`、`console: framebuffer console unbound`、`pmap.txt`、`publish: `、`sun4i-drm`），最后落到 `/root/artifacts/Image.sd49` 与 `C:\Users\<user>\Downloads\Image.sd49`。
 它还会拦一个坑：**Image 小于 34 MB 就报错**（说明 initramfs 没打进去——`tools/build-kernel.sh` 第 509 行会清空 `INITRAMFS_SOURCE`）。
 
 然后写卡：`G:\Image` 用**Windows 侧** `Copy-Item` + `Write-VolumeCache` + sha256 核对（别用 WSL `/mnt/g` 直写）。

@@ -95,7 +95,7 @@ compatible 是 `"allwinner,sun50i-h616-tcon-top\0allwinner,sun50i-h6-tcon-top"`�
 
 ## 环境备忘
 
-- 仓库 `C:\Users\LinOcean\Documents\deepseek-harness\default-workspace\anbernic-rg34xxsp`
+- 仓库 `C:\Users\<user>\Documents\<workspace>\default-workspace\anbernic-rg34xxsp`
 - 未提交改动：`tools/build-kernel.sh`（+150 行，3d/3e 两节 + 断言）、`tools/mk-sdcard.sh`
   （+196/-14 行，hybrid MBR + 面包屑 + `--embed-initramfs` + `INITRD_SUFFIX`）
 - 内核树 `/tmp/lk-rocknix`，已提交 `b9f828cf8`（DE33 planes 02-04）；01/05/06/07/16/0003

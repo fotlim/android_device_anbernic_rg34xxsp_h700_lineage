@@ -180,7 +180,7 @@ echo "skip-suw: gadget udc=[$UDC] before=[$(ls -d /config/usb_gadget/* 2>/dev/nu
 if [ -n "$UDC" ]; then
     mkdir -p /data/misc/adb 2>>$LOG
     cat > /data/misc/adb/adb_keys 2>>$LOG <<'ADBKEYEOF'
-QAAAAFNnlUsli7pW9pVcEuJVZtZq6+V4wEX36kpC5Gs2KP4RZrKXMZufcE7Qvp0YCLOeG8uA5Abzec2nBOVAkrpxNLRkCYQ3Wm2iQYhGIFdk+5Y8kzpZciXLSkR16tnG6r6y7mv30afDT5oqocoShiEmCWrOOqJmmKg3zYFCzqLX4D907IZtWiB39b19TVdXtL+6SZ2ZvzJMDWaxy+0pxTGvYNwAPD9H0fhzcrzQNmhJGtwiM0ROTssx8ei+pqWd1hJe5+kTYCyO8plk7WsfQ5dU8ERz8m7wtWDW9MWCh/OGYu2AIcWdEQsDLCcwdyO6x1Xp1aaxiRpsPcOwS2t3hKPV16TkO2PXnkz7VJdnGIkMfHQwzNUpqb6uqsluCKqLZz+j8Ufbcak+/MkrAPFojt5QRotwqIGOuYTgwBmXZYErWbr2g07DQf7BycTfJ9lzRmGCdyd2QYog0nfAKrOn66KpfLellGdSzw4v2tjsze8FPE/joVrgIwaLA85MqmhGj+B8+i9ISIhHG1Y9TfrgKuFsvB0pgda7sB4nSXGQFUxeq0Jy7IFI5bVxfFw13lHd723sMMhuCAJWGbbswxJcdn2Ug8f3pu7DLSNP7IKBDUGnmYf9ERwpVMucnWUbZXY40FfQRmWmJi/KpLniwxUq6dEZdqv5zH8DNmHXceOEHjqVY1mL+7p7uwEAAQA= LinOcean@LIBERTYLIN
+<REDACTED-ADB-PUBLIC-KEY>
 ADBKEYEOF
     chown 1000:2000 /data/misc/adb/adb_keys 2>>$LOG
     chmod 0640 /data/misc/adb/adb_keys 2>>$LOG

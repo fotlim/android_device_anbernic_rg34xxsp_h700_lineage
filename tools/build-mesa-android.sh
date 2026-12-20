@@ -1,9 +1,11 @@
 #!/bin/bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 set -e
-NDK=/root/ndk/android-ndk-r25c
+NDK=$NDK_DIR
 TC=$NDK/toolchains/llvm/prebuilt/linux-x86_64
 API=30
-CROSS=/root/ndk-aarch64.cross
+CROSS=$NDK_CROSS_FILE
 cat > $CROSS <<EOF
 [binaries]
 c = '$TC/bin/aarch64-linux-android$API-clang'
@@ -21,7 +23,7 @@ endian = 'little'
 needs_exe_wrapper = true
 EOF
 echo "=== STAGE 1: libdrm 2.4.120 (android) ==="
-cd /root/libdrm-src/libdrm-2.4.120
+cd $LIBDRM_SRC
 rm -rf /tmp/libdrm-build /tmp/libdrm-install
 meson setup /tmp/libdrm-build --cross-file $CROSS --prefix=/tmp/libdrm-install \
   -Dintel=disabled -Dradeon=disabled -Damdgpu=disabled -Dnouveau=disabled -Dvmwgfx=disabled \
@@ -46,7 +48,7 @@ Libs: -L\${libdir} -lz
 Cflags: -I\${includedir}
 EOF
 export PKG_CONFIG_PATH=/tmp/target-pc:/tmp/libdrm-install/lib/pkgconfig:/tmp/libdrm-install/lib64/pkgconfig
-cd /root/mesa-src/mesa-23.3.6
+cd $MESA_SRC
 rm -rf /tmp/mb-ndk
 meson setup /tmp/mb-ndk --cross-file $CROSS --prefix=/tmp/mesa-install \
   -Dplatforms=android -Dplatform-sdk-version=$API -Dandroid-stub=true \

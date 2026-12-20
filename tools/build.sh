@@ -9,8 +9,8 @@
 #   JOBS=4 ./tools/build.sh       # smaller machine
 #   SKIP_SYNC=1 ./tools/build.sh  # tree already synced
 #
-# The kernel is prebuilt (see kernel/README.md) and is copied into
-# device/anbernic/rg34xxsp-kernel before the Android build starts.
+# The kernel is prebuilt (see kernel/README.md) and lives at
+# device/anbernic/rg34xxsp/kernel/Image before the Android build starts.
 
 set -euo pipefail
 
@@ -26,12 +26,7 @@ if [ ! -d "$TREE/.repo" ] && [ "${SKIP_SYNC:-0}" != "1" ]; then
     ( cd "$TREE"
       repo init -u https://github.com/LineageOS/android.git -b "$BRANCH" --git-lfs
       mkdir -p .repo/local_manifests
-      cat > .repo/local_manifests/rg34xxsp.xml <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<manifest>
-  <!-- this repository, dropped in as the device tree -->
-</manifest>
-EOF
+      cp "$HERE/local_manifests/rg34xxsp.xml" .repo/local_manifests/rg34xxsp.xml
       repo sync -c -j"$(nproc)" --force-sync --no-clone-bundle --no-tags
     )
 fi
@@ -41,8 +36,8 @@ mkdir -p "$TREE/$DEVICE_REL"
 rsync -a --delete --exclude '.git' "$HERE/device/anbernic/rg34xxsp/" "$TREE/$DEVICE_REL/"
 
 echo "==> checking prebuilt kernel"
-if [ ! -f "$TREE/device/anbernic/rg34xxsp-kernel/Image" ]; then
-    echo "!! device/anbernic/rg34xxsp-kernel/Image missing."
+if [ ! -f "$TREE/device/anbernic/rg34xxsp/kernel/Image" ]; then
+    echo "!! device/anbernic/rg34xxsp/kernel/Image missing."
     echo "   Build the kernel first (kernel/README.md), then re-run."
     exit 1
 fi

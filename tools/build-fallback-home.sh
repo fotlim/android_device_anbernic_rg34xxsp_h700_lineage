@@ -1,4 +1,6 @@
 #!/bin/bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 # sd111: build the directBootAware fallback HOME and stage it into the initrd's
 # dshsysapp/ so the first stage can publish it to /system/app.
 #
@@ -8,9 +10,9 @@
 set -e
 set -o pipefail
 
-A=${1:-/root/android/lineage}
-REPO=${REPO:-/root/repo}
-EMBED=${2:-/root/initramfs-embed}
+A=${1:-$AOSP_TREE}
+REPO=${REPO:-$REPO_DIR}
+EMBED=${2:-$INITRAMFS_DIR}
 SRC="$A/packages/apps/DshFallbackHome"
 PROD="$A/out/target/product/rg34xxsp/system/app/DshFallbackHome/DshFallbackHome.apk"
 DST="$EMBED/dshsysapp/DshFallbackHome.apk"

@@ -1,4 +1,6 @@
 #!/bin/bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 # sd97: stage mesa+panfrost artefacts into the initrd vendor overlay.
 #
 # The initrd overlay is the same mechanism that already ships gralloc.minigbm,
@@ -13,8 +15,8 @@
 # names -- and it also overwrites the 16 MB SwiftShader, which is fine: we are
 # replacing that backend on purpose.
 set -e
-OUT=/root/android/lineage/out/target/product/rg34xxsp/vendor/lib64
-OV=/root/initramfs-embed/vendor-overlay
+OUT=$AOSP_TREE/out/target/product/rg34xxsp/vendor/lib64
+OV=$INITRAMFS_DIR/vendor-overlay
 
 mkdir -p "$OV"
 

@@ -1,4 +1,6 @@
 #!/bin/bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 # Build the empty memtrack legacy HAL and put it where the initrd's vendor
 # overlay picks it up.
 #
@@ -9,9 +11,9 @@
 #
 #   tools/build-memtrack-stub.sh [tree] [embed]
 set -e
-A=${1:-/root/android/lineage}
-REPO=${REPO:-/root/repo}
-EMBED=${2:-/root/initramfs-embed}
+A=${1:-$AOSP_TREE}
+REPO=${REPO:-$REPO_DIR}
+EMBED=${2:-$INITRAMFS_DIR}
 SRC="$A/hardware/libhardware/memtrack-stub"
 # Do not call this OUT: `lunch` exports OUT=<product dir> and clobbers it, which
 # is how the first run of this script "failed" on a module that had just built.

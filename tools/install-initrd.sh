@@ -1,4 +1,6 @@
 #!/bin/bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 # Pack the ramdisk binaries into the external initrd on the card.
 #
 # Why an external initrd: the kernel unpacks the built-in cpio first and then the
@@ -11,13 +13,13 @@
 # one line would mean a full Image rebuild, while an external entry costs 650 KiB
 # on the card.  Set --no-debug-init to pack only /init.android.
 #
-# Usage:  install-initrd.sh [card-mount]        (default /mnt/g)
+# Usage:  install-initrd.sh [card-mount]        (or set CARD_MOUNT)
 set -e
 
-INIT=/root/initramfs-embed/init.android
-DEBUG_INIT=/root/initramfs-embed/init
-REPO=${REPO:-/root/repo}
-CARD=${1:-/mnt/g}
+INIT=$INITRAMFS_DIR/init.android
+DEBUG_INIT=$INITRAMFS_DIR/init
+REPO=${REPO:-$REPO_DIR}
+CARD=${1:-${CARD_MOUNT:?set CARD_MOUNT to the mounted boot partition}}
 PACK_DEBUG=1
 PACK_OVERLAY=1
 for a in "$@"; do
@@ -40,7 +42,7 @@ ADD=("$INIT:/init.android:0755")
 # B3 gate fix: native first_stage_init reads fstab.<androidboot.hardware> via
 # fs_mgr GetFstabPath() from /odm/etc, /vendor/etc or / before switch_root.
 # androidboot.hardware=rg34xxsp, no force_normal_boot -> pack BOTH root paths.
-FSTAB=/root/initramfs-embed/fstab.rg34xxsp
+FSTAB=$INITRAMFS_DIR/fstab.rg34xxsp
 if [ -f "$FSTAB" ]; then
 	ADD+=("$FSTAB:/fstab.rg34xxsp:0644")
 	ADD+=("$FSTAB:/first_stage_ramdisk/fstab.rg34xxsp:0644")
@@ -64,7 +66,7 @@ fi
 # external initrd is unpacked into the same rootfs and overwrites same-named
 # entries, so carrying it here means those .so files can be updated without
 # rebuilding Image -- which is the whole point of this route.
-OVERLAY=/root/initramfs-embed/vendor-overlay
+OVERLAY=$INITRAMFS_DIR/vendor-overlay
 if [ "$PACK_OVERLAY" = 1 ] && [ -d "$OVERLAY" ]; then
 	echo
 	echo "=== vendor-overlay (published into /vendor by the first stage) ==="
@@ -80,7 +82,7 @@ fi
 # new system app can be shipped without touching the FAT boot partition or
 # rebuilding Image.  patch-system-app-overlay.py copies them from dshsysapp/ via
 # the ramdisk DIR* (dfd) the first stage opened before SwitchRoot.
-DSHSYSAPP=/root/initramfs-embed/dshsysapp
+DSHSYSAPP=$INITRAMFS_DIR/dshsysapp
 if [ -d "$DSHSYSAPP" ]; then
 	echo
 	echo "=== dshsysapp (APKs staged for the first stage) ==="

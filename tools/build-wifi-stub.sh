@@ -1,4 +1,6 @@
 #!/bin/bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 # Build the do-nothing "wifi" binder stub and put it where the initrd's vendo
 # overlay picks it up. See patches/wifi-stub/wifi_stub.cpp for why it exists
 # (boot a95db9e0: ProfileManagerService NPEs on a null WifiManager at boot phase
@@ -10,9 +12,9 @@ set -e
 # installs whatever binary was already staged (boot e1625b6a tested an old stub
 # because of exactly that).
 set -o pipefail
-A=${1:-/root/android/lineage}
-REPO=${REPO:-/root/repo}
-EMBED=${2:-/root/initramfs-embed}
+A=${1:-$AOSP_TREE}
+REPO=${REPO:-$REPO_DIR}
+EMBED=${2:-$INITRAMFS_DIR}
 SRC="$A/hardware/libhardware/dsh-wifi-stub"
 # The module is a *system* variant on purpose (see patches/wifi-stub/Android.bp:
 # a vendor variant writes the VNDR Parcel header and the framework servicemanage
@@ -29,7 +31,7 @@ ls -l "$SRC"
 
 echo "=== build dsh-wifi-stub ==="
 cd "$A"
-export CCACHE_DIR=/root/.ccache
+export CCACHE_DIR=$CCACHE_DIR
 mkdir -p "$CCACHE_DIR/tmp"
 source build/envsetup.sh >/dev/null 2>&1 || true
 lunch lineage_rg34xxsp-userdebug >/dev/null 2>&1 || true

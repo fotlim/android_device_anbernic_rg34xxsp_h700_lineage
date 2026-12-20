@@ -125,6 +125,13 @@ if [ -z "$P1MNT" ]; then
     if mount -t vfat -o ro /dev/block/mmcblk0p1 /mnt/dshboot 2>>$LOG; then P1MNT=/mnt/dshboot; US=1; fi
 fi
 echo "skip-suw: p1-mountpoint=[$P1MNT]" >> $LOG
+# v1.1-M1: optional pre-authorised ADB public keys from the card only. The
+# script carries no personal key; absent file means no host is pre-authorised.
+ADBKEYS_OPT=/data/local/tmp/dsh-adb-keys
+if [ -n "$P1MNT" ] && [ -f "$P1MNT/adb_keys" ]; then
+    cp "$P1MNT/adb_keys" "$ADBKEYS_OPT" 2>>$LOG
+    echo "skip-suw: found optional adb_keys on card" >> $LOG
+fi
 if [ -n "$P1MNT" ] && [ -f "$P1MNT/test.wav" ]; then
     cp "$P1MNT/test.wav" /data/media/0/Music/test.wav 2>>$LOG && chmod 0666 /data/media/0/Music/test.wav 2>>$LOG
     echo "skip-suw: copied test.wav to sdcard" >> $LOG
@@ -141,23 +148,26 @@ for p in org.lineageos.eleven com.android.music com.android.documentsui com.andr
 # (no Settings/UI to pick a USB mode, usbd stopped), so /config/usb_gadget stays
 # empty and ffs.ready never flips (boot 8f9f307a). We create g1 ourselves, mount
 # functionfs, restart adbd so it writes the ffs descriptors, then bind the UDC.
-# Also preload the PC adb public key so ro.adb.secure=1 authorises with no dialog.
+# Optionally pre-authorise a host only when an external adb_keys file exists (no key is embedded).
 UDC=$(ls /sys/class/udc 2>/dev/null | head -1)
 echo "skip-suw: gadget udc=[$UDC] before=[$(ls -d /config/usb_gadget/* 2>/dev/null | tr '
 ' ' ')]" >> $LOG
 if [ -n "$UDC" ]; then
     mkdir -p /data/misc/adb 2>>$LOG
-    # sd164: do NOT clobber an existing adb_keys (patch-adb-bringup may have just
-    # installed the current PC key from the card). Only append the built-in key
-    # when the file is missing or does not already contain it.
-    if ! grep -q 'QAAAAD3gjiPrSFPtZOBrACmhMIKKlg6HZ' /data/misc/adb/adb_keys 2>/dev/null; then
-        cat >> /data/misc/adb/adb_keys 2>>$LOG <<'ADBKEYEOF'
-QAAAAD3gjiPrSFPtZOBrACmhMIKKlg6HZ+UubWOx+/jUgt2vkK4nhFXgbde2aZgZDmVd8hnmYtxAnfoNt7T36D0hHPm5Xk2iZ0XIwPaSYojO7NWGzVbn6K3SrLoxrUPFPnjeWCuH/65JL3eZWvlcyMC47Brt3RHYQ+6qqWB+VpgBIMD022qBxhrteVYr155aD1+4DYlGgMbZm6tIYF0If5AkjkQZw0GfxwOn6Wn3rJwtcQxl/na4ogCLWtD0Ef6iiim040axcNZFENMleZ4t6g72Mkdcrcx6T9/UUuIm/Q9Nj4j75ICtJ4u9tXCqRPuB4nE9YZzBIDyzuaem378UKSYJBTEkTVS2VgbI5Ctc9nX4CJJMkdSJ0JXJkfoTnb9VQau4apLUu9mME+7LyHFsEZ4EYH9L8WirQS6qNi52QNDNuJ4PrK6G4c3QHLG5WoQT654Ce4hZQ61a85ZNaAKKl3JBzTetXBh1I6TtyXI+3rds2+kg9Rzz3y7+aOTV0m2DGlKTZ8US4SR8qABSAofxJSwhEQs6O2dCkrmaOFzvyOl0OL+KIQbLpgVX4t/VCD3YjkZJKasi7k5IQeUDetvPt+GCxuviCxNPlaGdGeOdoubGoyjDowtcfbW3h6JgwayPOxuveuYcV+c9Jc01CacmUFqQWIfI59nmoG2twO+vsDy394ye4KKFRAEAAQA= LinOcean@LIBERTYLIN
-ADBKEYEOF
+    # v1.1-M1: optional adb_keys from an external file only. No personal ADB
+    # public key is embedded here; without the file no host is pre-authorised.
+    if [ -f "$ADBKEYS_OPT" ]; then
+        cat "$ADBKEYS_OPT" >> /data/misc/adb/adb_keys 2>>$LOG
+        echo "skip-suw: imported optional adb_keys from card" >> $LOG
+        rm -f "$ADBKEYS_OPT"
+    else
+        echo "skip-suw: optional adb_keys absent; adb not pre-authorised" >> $LOG
     fi
-    chown 1000:2000 /data/misc/adb/adb_keys 2>>$LOG
-    chmod 0640 /data/misc/adb/adb_keys 2>>$LOG
-    chcon u:object_r:adb_keys_file:s0 /data/misc/adb/adb_keys 2>>$LOG
+    if [ -f /data/misc/adb/adb_keys ]; then
+        chown 1000:2000 /data/misc/adb/adb_keys 2>>$LOG
+        chmod 0640 /data/misc/adb/adb_keys 2>>$LOG
+        chcon u:object_r:adb_keys_file:s0 /data/misc/adb/adb_keys 2>>$LOG
+    fi
     grep -q ' /config ' /proc/mounts || mount -t configfs none /config 2>>$LOG
     G=/config/usb_gadget/g1
     mkdir -p $G/strings/0x409 $G/configs/b.1/strings/0x409 $G/functions/ffs.adb 2>>$LOG

@@ -1,4 +1,6 @@
 #!/bin/bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 # Build the AOSP reference fused-location provider and stage it for the
 # /system/priv-app overlay (patches/patch-system-app-overlay.py).
 #
@@ -13,14 +15,14 @@
 set -e
 # `m ... | tail` hides a failed build (see tools/build-wifi-stub.sh).
 set -o pipefail
-A=${1:-/root/android/lineage}
-EMBED=${2:-/root/initramfs-embed}
+A=${1:-$AOSP_TREE}
+EMBED=${2:-$INITRAMFS_DIR}
 PROD="$A/out/target/product/rg34xxsp/system/priv-app/FusedLocation/FusedLocation.apk"
 DST="$EMBED/system-overlay/priv-app/FusedLocation/FusedLocation.apk"
 
 echo "=== build FusedLocation ==="
 cd "$A"
-export CCACHE_DIR=/root/.ccache
+export CCACHE_DIR=$CCACHE_DIR
 mkdir -p "$CCACHE_DIR/tmp"
 source build/envsetup.sh >/dev/null 2>&1 || true
 lunch lineage_rg34xxsp-userdebug >/dev/null 2>&1 || true

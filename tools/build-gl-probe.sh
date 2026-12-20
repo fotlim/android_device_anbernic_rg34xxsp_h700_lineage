@@ -1,4 +1,6 @@
 #!/bin/bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 # Build both graphics probes and put them where the boot will find them.
 #
 #   dsh-glprobe   vendor binary  -> initrd vendor-overlay -> /vendor/bin/hw
@@ -8,16 +10,16 @@
 #                    libandroid, which has no vendor variant in this tree, so it
 #                    has to be a system binary -- see patches/gl-probe/probe_ahb.c)
 #
-# The system probe is copied to /root/initramfs-embed/cardfiles/ so the card
+# The system probe is copied to $INITRAMFS_DIR/cardfiles/ so the card
 # step can pick it up like the APKs: debug-init stages it into /dshsysapp and
 # the first stage publishes it to /system/bin (patches/patch-system-app-overlay.py).
 #
 set -e
 set -o pipefail
 
-A=${1:-/root/android/lineage}
-REPO=${REPO:-/root/repo}
-EMBED=${2:-/root/initramfs-embed}
+A=${1:-$AOSP_TREE}
+REPO=${REPO:-$REPO_DIR}
+EMBED=${2:-$INITRAMFS_DIR}
 SRC="$A/hardware/libhardware/dsh-glprobe"
 PROD_V="$A/out/target/product/rg34xxsp/vendor/bin/hw"
 PROD_S="$A/out/target/product/rg34xxsp/system/bin"

@@ -11,7 +11,7 @@ set -u
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 MODE=${1:-apply}
-TREE=${2:-/root/android/lineage}
+TREE=${2:-${AOSP_TREE:-$HOME/android/lineage}}
 EXPECTED_TOTAL=16
 
 if [ "$MODE" != "--check" ] && [ "$MODE" != "apply" ]; then

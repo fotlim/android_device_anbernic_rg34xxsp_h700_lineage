@@ -52,7 +52,7 @@ ROCKNIX 的补丁加进去的：
 - `0126-20241018_macroalpha82_rg35xx_add_additional_hardware_support.patch` 很可能是
   真正把 `spi-gpio` + `panel@0` + `joypad` 整块塞进 dts 的那个。
 
-我们的 `tools/build-kernel.sh` 只打 3 个通用补丁 + 31 个 H700 补丁，这两段 dts hunk 没落到树里，
+我们的 `tools/build-kernel.sh` 只打 3 个通用补丁 + 30 个启用 H700 补丁，这两段 dts hunk 没落到树里，
 所以 `make ARCH=arm64 dtbs` 直接报：
 
 ```

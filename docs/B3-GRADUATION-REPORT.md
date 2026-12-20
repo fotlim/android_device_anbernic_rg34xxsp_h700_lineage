@@ -59,7 +59,7 @@
 
 1. **2 个 SELinux contexts 正规入树**：`vendor_service_contexts` 19,203 B / `vendor_hwservice_contexts` 11,320 B 目前仍只有 out 原样备份（`release-b3-final/backup-out-only/`）；clean build 的 m4 只产 379 / 2,636 B，必须变成 device tree 可复制/可生成项。
 2. **`services.odex` / `services.vdex`** 的 210 B shadow（arm64）需要正规 build 开关替代；当前是 out-only 手工文件。
-3. **`dsh-skip-suw.sh:155` ADB 公钥脱敏**：尾注 `LinOcean@LIBERTYLIN`（个人 user@host）；`tools/build-image.sh:19,23` 及 `tools/` 28/47 文件 137 行硬编码 `/root`、`/mnt/c/Users/LinOcean...` 要参数化（留到开源前 v1.1，统一做，本轮不推公开）。
+3. **`dsh-skip-suw.sh:155` ADB 公钥脱敏**：尾注 `<user>@<host>`（个人 user@host）；`tools/build-image.sh:19,23` 及 `tools/` 28/47 文件 137 行硬编码 `/root`、`/mnt/c/Users/<user>...` 要参数化（留到开源前 v1.1，统一做，本轮不推公开）。
 4. **`system/etc/prop.default`** 仍 1,215 B（旧 1,554 B 的 9 项追加掉 8 项：sys.use_memfd / persist.sys.disable_rescue / hwc.drm.device / debug.sf.nobootanimation / debug.stagefright.c2-poolmask / debug.stagefright.ccodec / ro.hardware.audio.primary / ro.config.ringtone）；需改为源码级属性，不能手改 out。
 5. **`.repo/local_manifests` 为空**、device tree 非 repo 管理；需要单仓 local_manifest 化。
 6. **ROCKNIX 补丁源** `distribution/next` raw URL 未 pin commit（`JOYPAD_REV` 定义未用）；需 pin 并记录。

@@ -1,4 +1,6 @@
 #!/bin/bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 # Build mesa's Android GL stack with the panfrost driver (sd97).
 #
 # Why: SwiftShader turned out to be unable to *sample* minigbm/dma-buf buffers
@@ -18,8 +20,7 @@
 set -e
 set -o pipefail
 
-A=${1:-}
-A=/root/android/lineage
+A=${AOSP_TREE:-$HOME/android/lineage}
 MODULE=${1:-libGLES_mesa}
 JOBS=${JOBS:-4}
 

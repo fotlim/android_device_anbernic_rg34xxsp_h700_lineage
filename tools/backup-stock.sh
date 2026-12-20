@@ -89,5 +89,5 @@ echo
 echo "DEST=$DEST"
 echo
 echo "Pull it to the host, then verify:"
-echo '  scp -r root@<device>:'"$DEST"' F:\dsh-backup\'
-echo '  (Windows has no zstd; use 7-Zip:  & "C:\Program Files\7-Zip\7z.exe" e p4.img.zst -o<dir>)'
+echo '  scp -r root@<device>:'"$DEST"' <backup-dir>'
+echo '  (Windows has no zstd; use 7-Zip to extract p4.img.zst into a directory)'

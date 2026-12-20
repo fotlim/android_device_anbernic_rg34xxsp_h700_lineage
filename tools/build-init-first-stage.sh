@@ -1,35 +1,37 @@
 #!/bin/bash
+# shellcheck source=env-defaults.sh
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
 # Build the static first-stage init (the ramdisk /init) carrying the publishing
 # patches, and drop it in place as the initramfs' /init.android.
 #
 # The patches live in the repository and are applied with patches/apply.sh, so
 # this script only re-applies them (idempotent) and rebuilds the single module.
 #
-# REPO defaults to /root/repo, a symlink to the Windows-side checkout.  This
+# REPO defaults to $REPO_DIR, a symlink to the Windows-side checkout.  This
 # file is deliberately pure ASCII: the checkout directory name contains
 # non-ASCII characters, and passing or embedding that path has repeatedly
 # produced "No such file or directory" from a mangled byte sequence.  Create
 # the symlink from a shell that can spell the path, then run this script:
 #
-#     ln -sfn '<checkout>' /root/repo
-#     bash /root/repo/tools/build-init-first-stage.sh
+#     ln -sfn '<checkout>' $REPO_DIR
+#     bash $REPO_DIR/tools/build-init-first-stage.sh
 set -e
 # `m ... | tail -25` hides a failed build behind tail's exit status (boot b30feba9
 # shipped the previous init.android because of it). Same fix as the other builders.
 set -o pipefail
 
-SRC=/root/android/lineage
-REPO=${REPO:-/root/repo}
+SRC=$AOSP_TREE
+REPO=${REPO:-$REPO_DIR}
 # Do not call this variable OUT: `lunch` exports OUT=<product dir> and would
 # clobber it, which is how an earlier run ended up copying the whole product
 # directory instead of the binary.
 BIN=$SRC/out/target/product/rg34xxsp/obj/EXECUTABLES/init_first_stage_intermediates/init
-DST=/root/initramfs-embed/init.android
+DST=$INITRAMFS_DIR/init.android
 JOBS=${JOBS:-4}
 
 if [ ! -f "$REPO/patches/apply.sh" ]; then
 	echo "!! $REPO does not look like the repository (no patches/apply.sh)." >&2
-	echo "   create the symlink first: ln -sfn '<checkout>' /root/repo" >&2
+	echo "   create the symlink first: ln -sfn '<checkout>' $REPO_DIR" >&2
 	exit 1
 fi
 
