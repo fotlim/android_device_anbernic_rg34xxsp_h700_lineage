@@ -25,8 +25,10 @@ DST="$TREE/device/anbernic/rg34xxsp/"
 [ -d "$TREE" ] || { echo "!! no Android tree at $TREE" >&2; exit 1; }
 
 if [ -L "$DST" ]; then
-	echo "==> $DST is a symlink to a checkout; nothing to copy" >&2
-	exit 0
+	# v1.1-M2: LineageOS 18.1 product discovery does not follow the repo
+	# linkfile symlink; replace it with a real directory before syncing.
+	echo "==> $DST is a repo linkfile symlink; replacing it with a real directory" >&2
+	rm -f "$DST"
 fi
 
 echo "==> rsync $SRC -> $DST"

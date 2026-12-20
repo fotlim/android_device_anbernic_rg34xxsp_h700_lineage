@@ -55,12 +55,14 @@
 
 ## 2. v1.1 第三方 clean-build 待办清单（尚未完成，不得称「已通过第三方 clean build」）
 
+> 2026-12-20 后续：v1.1-M1 已修 3/5/6 类，v1.1-M2 已解决 1/2/4 类。最新状态见 `docs/V1.1-M2-REPORT.md`；以下为 v1.0 毕业时点原始快照。
+
 本轮阶段 A 已把 29 个 AOSP 脏路径导出为 16 个真实 `git diff` patch 并重写真的 `--check`；但下列项仍未做，v1.0 只是**实机日用毕业**：
 
 1. **2 个 SELinux contexts 正规入树**：`vendor_service_contexts` 19,203 B / `vendor_hwservice_contexts` 11,320 B 目前仍只有 out 原样备份（`release-b3-final/backup-out-only/`）；clean build 的 m4 只产 379 / 2,636 B，必须变成 device tree 可复制/可生成项。
 2. **`services.odex` / `services.vdex`** 的 210 B shadow（arm64）需要正规 build 开关替代；当前是 out-only 手工文件。
 3. **`dsh-skip-suw.sh:155` ADB 公钥脱敏**：尾注 `<user>@<host>`（个人 user@host）；`tools/build-image.sh:19,23` 及 `tools/` 28/47 文件 137 行硬编码 `/root`、`/mnt/c/Users/<user>...` 要参数化（留到开源前 v1.1，统一做，本轮不推公开）。
-4. **`system/etc/prop.default`** 仍 1,215 B（旧 1,554 B 的 9 项追加掉 8 项：sys.use_memfd / persist.sys.disable_rescue / hwc.drm.device / debug.sf.nobootanimation / debug.stagefright.c2-poolmask / debug.stagefright.ccodec / ro.hardware.audio.primary / ro.config.ringtone）；需改为源码级属性，不能手改 out。
+4. **`system/etc/prop.default`** 仍 1,215 B（旧 1,554 B 的 9 项追加掉 8 项：sys.use_memfd / persist.sys.disable_rescue / hwc.drm.device / debug.sf.nobootanimation / debug.stagefright.c2-poolmask / debug.stagefright.ccodec / ro.hardware.audio.primary / ro.config.ringtone）；需改为源码级属性，不能手改 out。**【2026-12-20 v1.1-M2 正式销号：8项全在 vendor.prop:49-57，live-allprops 8/8 生效，保留不动，不再补 prop.default】**
 5. **`.repo/local_manifests` 为空**、device tree 非 repo 管理；需要单仓 local_manifest 化。
 6. **ROCKNIX 补丁源** `distribution/next` raw URL 未 pin commit（`JOYPAD_REV` 定义未用）；需 pin 并记录。
 7. 还需把 `apply-aosp-patches.sh` 接入 clean build 流程并做完整 clean build 复验（本轮未重编、未 `m clean`、未 `repo sync`；沿用已验真 sd198 产物，全部改动仅为文档/补丁文本，不动代码 rc 脚本产物）。

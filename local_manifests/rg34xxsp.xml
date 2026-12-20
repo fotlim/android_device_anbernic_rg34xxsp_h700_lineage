@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <manifest>
   <remote name="rg34xxsp-github" fetch="https://github.com/fotlim/" />
-  <project path="device/anbernic/rg34xxsp"
+  <project path="external/anbernic-rg34xxsp-repo"
            name="android_device_anbernic_rg34xxsp_h700_lineage"
            revision="v1.1-clean-build"
-           remote="rg34xxsp-github" />
+           remote="rg34xxsp-github">
+    <linkfile src="device/anbernic/rg34xxsp" dest="device/anbernic/rg34xxsp" />
+  </project>
 </manifest>

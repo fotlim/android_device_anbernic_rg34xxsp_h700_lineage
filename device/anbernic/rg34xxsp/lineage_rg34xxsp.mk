@@ -33,6 +33,19 @@ $(call inherit-product, device/anbernic/rg34xxsp/device.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/base.mk)
 
+# v1.1-M2: the runtime SYSTEMSERVERCLASSPATH in 92-systemserver-classpath.rc:49
+# is media_system.mk's list minus ethernet-service, plus the two updatable apex
+# jars. Publish the same list in the same order for dexpreopt, otherwise
+# out/soong/rg34xxsp/dexpreopt.config has SystemServerJars=[] and services.jar
+# is preopted with a compile-time classpath that differs from runtime.
+PRODUCT_SYSTEM_SERVER_JARS := \
+    org.lineageos.platform \
+    com.android.location.provider \
+    services
+PRODUCT_UPDATABLE_SYSTEM_SERVER_JARS := \
+    com.android.permission:service-permission \
+    com.android.ipsec:android.net.ipsec.ike
+
 # ---- fonts, hyphenation and keyboard maps -------------------------------
 # All of these come from handheld_system.mk, which we do not inherit (it drags
 # in Bluetooth/Telecom/Mms and half of media_system). Without this block the

@@ -31,7 +31,11 @@ if [ ! -d "$TREE/.repo" ] && [ "${SKIP_SYNC:-0}" != "1" ]; then
     )
 fi
 
-echo "==> linking device tree"
+echo "==> syncing device tree"
+# v1.1-M2: LineageOS 18.1 product discovery does not follow a repo linkfile
+# symlink for this device tree (lunch reports "Device rg34xxsp not found").
+# Replace the linkfile with a real directory and rsync the monorepo copy.
+if [ -L "$TREE/$DEVICE_REL" ]; then rm -f "$TREE/$DEVICE_REL"; fi
 mkdir -p "$TREE/$DEVICE_REL"
 rsync -a --delete --exclude '.git' "$HERE/device/anbernic/rg34xxsp/" "$TREE/$DEVICE_REL/"
 

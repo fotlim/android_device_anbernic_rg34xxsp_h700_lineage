@@ -6,6 +6,7 @@
 >
 > **毕业报告： [`docs/B3-GRADUATION-REPORT.md`](docs/B3-GRADUATION-REPORT.md)**（v1.0 日用实机毕业；v1.1 第三方 clean-build 待办见报告 §2）
 > **v1.1-M1 报告： [`docs/V1.1-M1-REPORT.md`](docs/V1.1-M1-REPORT.md)**（公开仓库脱敏、路径参数化、外部依赖锁定与 M2 预审）
+> **v1.1-M2 报告： [`docs/V1.1-M2-REPORT.md`](docs/V1.1-M2-REPORT.md)**（SELinux contexts/services dexpreopt 正规化、增量验真、initramfs 清点）
 
 ## 当前状态：B3 / sd198 最终版（2026-12-20）
 
@@ -24,7 +25,7 @@
 > 完整踩坑复盘见 **`docs/JOURNEY.md`（开发历程）**，逐条问题见 `docs/ISSUES.md`。
 > 想少走弯路：先按 `docs/BUILD.md` 走到能开机，再谈交互与外设。
 >
-> **复现边界（2026-12-20）**：v1.0 是日用实机毕业版本，**不是**已通过第三方 clean-build 的版本。29 个 AOSP 源码脏路径已导出为 16 个真实 patch（`apply-aosp-patches.sh --check` 逐 repo 实检）；v1.1 仍需把 2 个 SELinux contexts 正规入树、`services.odex/vdex` 构建开关、`prop.default`、ADB 公钥脱敏、`tools/` 路径参数化和 `local_manifests` / ROCKNIX commit pin。详见 `docs/B3-GRADUATION-REPORT.md` §2。
+> **复现边界（2026-12-20）**：v1.0 是日用实机毕业版本，**不是**已通过第三方 clean-build 的版本。v1.1-M1 已做脱敏/参数化/外部 pin；v1.1-M2 已正规化 SELinux contexts 与 services dexpreopt、销号 prop.default、补 local_manifests/linkfile 标准步骤、清点 initramfs；仍未做完整 clean build 复验，详见 `docs/V1.1-M2-REPORT.md`。
 
 ## 目录结构
 

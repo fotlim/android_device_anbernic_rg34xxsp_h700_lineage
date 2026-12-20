@@ -34,6 +34,22 @@ rsync -a --exclude .git  <本仓库>/device/anbernic/rg34xxsp/  \
       ~/android/lineage/device/anbernic/rg34xxsp/
 ```
 
+### v1.1 local_manifests：monorepo 用 linkfile，实测 Lineage 18.1 不认 symlink 设备树
+
+`local_manifests/rg34xxsp.xml` 把整套 monorepo 检出到独立目录
+`external/anbernic-rg34xxsp-repo`，再声明
+`<linkfile src="device/anbernic/rg34xxsp" dest="device/anbernic/rg34xxsp"/>`。
+**实测（LineageOS 18.1）这条 linkfile 产生的 symlink 过不了 product discovery**：
+`source build/envsetup.sh` 能 source 到 `device/anbernic/rg34xxsp/vendorsetup.sh`，但
+`lunch lineage_rg34xxsp-userdebug` 报 `Device rg34xxsp not found ... Don't have a product spec`，
+`get_build_var TARGET_PRODUCT` 回落 `aosp_arm`。所以不要用 symlink 当设备树。
+
+标准同步步骤（`tools/build.sh` 已自动执行）：`repo sync` 后先
+`test -L ~/android/lineage/device/anbernic/rg34xxsp && rm -f ~/android/lineage/device/anbernic/rg34xxsp`
+删掉 linkfile 的 symlink，再
+`rsync -a --delete --exclude .git ~/android/lineage/external/anbernic-rg34xxsp-repo/device/anbernic/rg34xxsp/ ~/android/lineage/device/anbernic/rg34xxsp/`
+落成 real directory，然后才能 `breakfast/lunch lineage_rg34xxsp-userdebug`。
+
 ### 施工笔记：代理是把 `repo sync` 卡死的元凶
 
 本机（Windows + WSL2）直连 `android.googlesource.com` 是**被黑洞**的：

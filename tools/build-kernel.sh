@@ -511,6 +511,12 @@ grep -q 'pwm-sun8i.o' "$SRC/drivers/pwm/Makefile" \
   || { echo "  错误：Makefile 里没有 pwm-sun8i.o"; exit 1; }
 echo "  H616 PWM 驱动就位（背光链 pwm@300a000 → pwm-backlight → panel）"
 
+# v1.1-M2: the repo's board DTS sources are part of the 65-path verified dirty
+# diff.  Copy both files into the kernel tree so a from-zero build reproduces
+# them too (the prebuilt kernel/dtb/*.dtb files below are separate binaries).
+cp -f "$REPO"/kernel/dts/*.dts "$AW/"
+ls -l "$AW"/sun50i-h700-anbernic-rg34xx-sp*.dts
+
 say "4/6 配置：ROCKNIX H700 全量 config + 本仓库 fragment"
 for _ in 1 2 3 4; do curl -fsS -m 90 -o "$WORK/base.config" "$CONF_URL" && break; sleep 2; done
 [ -s "$WORK/base.config" ] || { echo "拉不到 linux.aarch64.conf"; exit 1; }
