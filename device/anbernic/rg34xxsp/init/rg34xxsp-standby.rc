@@ -1,8 +1,16 @@
 # sd183/184 daily standby: sysfs mem_sleep is not persistent -> set s2idle every boot.
 # pm_debug_messages defaults to 0 so enable the `PM: suspend-to-idle` acceptance
 # lines.  Do NOT write pm_test here (must stay none).
+# sd197-A: rtw88_core.disable_lps_deep=1 (rtw88 main.c bool module_param, 0644,
+# built-in).  Single WiFi-suspend variable; keep WiFi connected.
 on early-init
     write /sys/power/mem_sleep s2idle
     write /sys/power/pm_debug_messages 1
+    write /sys/module/rtw88_core/parameters/disable_lps_deep 1
 on boot
     write /sys/power/mem_sleep s2idle
+    write /sys/module/rtw88_core/parameters/disable_lps_deep 1
+    exec_background - root root -- /system/bin/sh -c "echo SD197: disable_lps_deep=$(cat /sys/module/rtw88_core/parameters/disable_lps_deep 2>/dev/null) > /dev/kmsg"
+on property:sys.boot_completed=1
+    write /sys/module/rtw88_core/parameters/disable_lps_deep 1
+    exec_background - root root -- /system/bin/sh -c "echo SD197: disable_lps_deep=$(cat /sys/module/rtw88_core/parameters/disable_lps_deep 2>/dev/null) > /dev/kmsg"
