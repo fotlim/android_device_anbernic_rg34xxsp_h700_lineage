@@ -23,7 +23,7 @@
 > 完整踩坑复盘见 **`docs/JOURNEY.md`（开发历程）**，逐条问题见 `docs/ISSUES.md`。
 > 想少走弯路：先按 `docs/BUILD.md` 走到能开机，再谈交互与外设。
 >
-> **复现现状（2026-12-20 第三方审计）**：当前仓库尚不能 clean build 一次通过——`device/anbernic/rg34xxsp/patches/` 的 11 个 `.patch` 是占位文本、29 个 AOSP 源码树修改未导出、若干 out-only 资产未入树。勿把 `apply-aosp-patches.sh --check` 的 11/0 当作可复现证明。
+> **复现边界（2026-12-20）**：v1.0 是日用实机毕业版本，**不是**已通过第三方 clean-build 的版本。29 个 AOSP 源码脏路径已导出为 16 个真实 patch（`apply-aosp-patches.sh --check` 逐 repo 实检）；v1.1 仍需把 2 个 SELinux contexts 正规入树、`services.odex/vdex` 构建开关、`prop.default`、ADB 公钥脱敏、`tools/` 路径参数化和 `local_manifests` / ROCKNIX commit pin。详见 `docs/B3-GRADUATION-REPORT.md` §2。
 
 ## 目录结构
 
