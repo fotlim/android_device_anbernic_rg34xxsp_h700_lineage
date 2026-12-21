@@ -1,165 +1,222 @@
-#!/bin/bash
-# shellcheck source=env-defaults.sh
-. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
-# Pack the ramdisk binaries into the external initrd on the card.
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
 #
-# Why an external initrd: the kernel unpacks the built-in cpio first and then the
-# one U-Boot hands over *into the same rootfs*, so a same-named entry replaces
-# the built-in file.  That is how /init.android (the second-stage init) gets
-# swapped without rebuilding Image -- see docs/HANDOVER.md section 6.0.
+# install-initrd.sh -- assemble the RG34XX-SP external initrd.img from source.
 #
-# sd51 also carries /init (debug-init) this way, because debug-init's metadata
-# receipt list gained "dsh/probe.log": rebuilding the kernel's built-in cpio for
-# one line would mean a full Image rebuild, while an external entry costs 650 KiB
-# on the card.  Set --no-debug-init to pack only /init.android.
+# v1.1-M3: every byte comes from one of three in-tree places -- the Android
+# product output (OUT_STAGE_DIR), this repository's device tree, or a helper
+# build from this repository's source.  No host staging directory is read.
 #
-# Usage:  install-initrd.sh [card-mount]        (or set CARD_MOUNT)
-set -e
+# tools/initramfs-manifest.tsv is the whitelist and the contract: its 35 rows
+# are the exact cpio entries (26 files + 9 auto-generated directories, in
+# archive order), including the full st_mode and sha256 of every file.
+#
+# Usage:
+#   tools/install-initrd.sh --out FILE [--stage EMPTY_DIR] [--manifest FILE]
+#   tools/install-initrd.sh [CARD_MOUNT] [--out FILE ...]
+#
+# Without CARD_MOUNT the packed archive is left at --out (default /tmp/initrd.img).
+# With CARD_MOUNT it is copied to $CARD_MOUNT/initrd.img after the same checks.
+set -euo pipefail
 
-INIT=$INITRAMFS_DIR/init.android
-DEBUG_INIT=$INITRAMFS_DIR/init
-REPO=${REPO:-$REPO_DIR}
-CARD=${1:-${CARD_MOUNT:?set CARD_MOUNT to the mounted boot partition}}
-PACK_DEBUG=1
-PACK_OVERLAY=1
-for a in "$@"; do
-	case "$a" in
-		--no-debug-init) PACK_DEBUG=0 ;;
-		--no-overlay)    PACK_OVERLAY=0 ;;
+. "$(cd "$(dirname "$0")" && pwd)/env-defaults.sh"
+
+OUT=${INITRD_OUT:-/tmp/initrd.img}
+STAGE=${INITRD_STAGE_DIR:-}
+MANIFEST=$REPO_DIR/tools/initramfs-manifest.tsv
+CARD=${CARD_MOUNT:-}
+# Fixed header mtime of the verified B3 reference archive: a successful
+# source-only rebuild is byte-for-byte identical to release-b3-final/initrd.img.
+GZIP_MTIME=${INITRD_GZIP_MTIME:-1797596721}
+
+die() { echo "!! $*" >&2; exit 1; }
+
+usage() {
+	cat <<'EOF'
+Usage: tools/install-initrd.sh [--out FILE] [--stage EMPTY_DIR] [--manifest FILE] [CARD_MOUNT]
+
+  --out FILE       write the packed initrd.img here (default /tmp/initrd.img)
+  --stage DIR      initially-empty scratch directory for the staged inputs and logs
+  --manifest FILE  entry manifest (default tools/initramfs-manifest.tsv)
+  CARD_MOUNT       optional mounted boot partition; copy the checked image there
+
+All inputs come from OUT_STAGE_DIR (default ${OUT_DIR:-$AOSP_TREE/out}/target/product/rg34xxsp),
+this repository's device/anbernic/rg34xxsp tree, and tools/debug-init or the build helpers.
+EOF
+}
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--out) [ $# -ge 2 ] || die "--out needs a value"; OUT=$2; shift 2 ;;
+		--stage) [ $# -ge 2 ] || die "--stage needs a value"; STAGE=$2; shift 2 ;;
+		--manifest) [ $# -ge 2 ] || die "--manifest needs a value"; MANIFEST=$2; shift 2 ;;
+		-h|--help) usage; exit 0 ;;
+		--) shift; [ $# -gt 0 ] && { CARD=$1; shift; } ;;
+		-*) die "unknown option: $1 (try --help)" ;;
+		*) CARD=$1; shift ;;
 	esac
 done
 
-echo "=== source binary ==="
-ls -l "$INIT"
-file "$INIT"
-sha256sum "$INIT"
-echo "--- markers (must all be >= 1) ---"
-for m in 'ctx: probe %s: access=' 'ctx: overlay /vendor/etc/selinux ok' 'devprobe'; do
-	printf '  %-44s %s\n' "$m" "$(strings -a "$INIT" | grep -Fc -- "$m")"
-done
-
-ADD=("$INIT:/init.android:0755")
-# B3 gate fix: native first_stage_init reads fstab.<androidboot.hardware> via
-# fs_mgr GetFstabPath() from /odm/etc, /vendor/etc or / before switch_root.
-# androidboot.hardware=rg34xxsp, no force_normal_boot -> pack BOTH root paths.
-FSTAB=$INITRAMFS_DIR/fstab.rg34xxsp
-if [ -f "$FSTAB" ]; then
-	ADD+=("$FSTAB:/fstab.rg34xxsp:0644")
-	ADD+=("$FSTAB:/first_stage_ramdisk/fstab.rg34xxsp:0644")
+[ -f "$MANIFEST" ] || die "manifest not found: $MANIFEST"
+[ -d "$OUT_STAGE_DIR" ] || die "OUT_STAGE_DIR not found: $OUT_STAGE_DIR (run the Android build first)"
+if [ -n "$STAGE" ]; then
+	[ -d "$STAGE" ] || die "--stage directory does not exist: $STAGE"
+	[ -z "$(ls -A "$STAGE")" ] || die "--stage must be empty: $STAGE"
+else
+	STAGE=$(mktemp -d "${TMPDIR:-/tmp}/rg34xxsp-initrd.XXXXXX")
 fi
-if [ "$PACK_DEBUG" = 1 ]; then
-	echo
-	echo "=== debug-init (the ramdisk /init) ==="
-	ls -l "$DEBUG_INIT"
-	file "$DEBUG_INIT"
-	sha256sum "$DEBUG_INIT"
-	if [ ! -x "$DEBUG_INIT" ]; then
-		echo "!! $DEBUG_INIT missing; rebuild with tools/debug-init/build.sh -o $DEBUG_INIT" >&2
-		exit 1
+STAGE=$(cd "$STAGE" && pwd -P)
+mkdir -p "$STAGE/root" "$STAGE/logs" "$STAGE/buildout"
+mkdir -p "$(dirname "$OUT")"
+
+echo "=== v1.1-M3 source-only initrd assembly ==="
+printf '  OUT_STAGE_DIR=%s\n  REPO_DIR=%s\n  MANIFEST=%s\n  STAGE=%s\n' \
+	"$OUT_STAGE_DIR" "$REPO_DIR" "$MANIFEST" "$STAGE"
+
+run_build() {
+	local name=$1
+	shift
+	local log="$STAGE/logs/$name.log"
+	if ! "$@" >"$log" 2>&1; then
+		echo "---- $name log tail ----" >&2
+		tail -40 "$log" >&2 || true
+		die "$name build failed (log: $log)"
 	fi
-	ADD+=("$DEBUG_INIT:/init:0755")
-fi
+}
 
-# vendor-overlay/ is what the first stage copies into /vendor/lib64/hw and
-# /vendor/bin/hw (gralloc/mapper/allocator, and now the health@2.1 passthrough
-# impl). It normally travels inside the kernel's built-in initramfs, but the
-# external initrd is unpacked into the same rootfs and overwrites same-named
-# entries, so carrying it here means those .so files can be updated without
-# rebuilding Image -- which is the whole point of this route.
-OVERLAY=$INITRAMFS_DIR/vendor-overlay
-if [ "$PACK_OVERLAY" = 1 ] && [ -d "$OVERLAY" ]; then
-	echo
-	echo "=== vendor-overlay (published into /vendor by the first stage) ==="
-	while IFS= read -r f; do
-		rel=${f#"$OVERLAY/"}
-		ADD+=("$f:vendor-overlay/$rel:0644")
-		printf '  %-58s %s\n' "vendor-overlay/$rel" "$(stat -c%s "$f") B"
-	done < <(find "$OVERLAY" -type f | sort)
-fi
+declare -a ADD_ARGS=()
+file_count=0
+dir_count=0
 
-# sd111: APKs the first stage publishes into /system/*-app.  These ride inside
-# the external initrd (unpacked into the same rootfs as the built-in one), so a
-# new system app can be shipped without touching the FAT boot partition or
-# rebuilding Image.  patch-system-app-overlay.py copies them from dshsysapp/ via
-# the ramdisk DIR* (dfd) the first stage opened before SwitchRoot.
-DSHSYSAPP=$INITRAMFS_DIR/dshsysapp
-if [ -d "$DSHSYSAPP" ]; then
-	echo
-	echo "=== dshsysapp (APKs staged for the first stage) ==="
-	while IFS= read -r f; do
-		rel=${f#"$DSHSYSAPP/"}
-		ADD+=("$f:dshsysapp/$rel:0644")
-		printf '  %-50s %s B\n' "dshsysapp/$rel" "$(stat -c%s "$f")"
-	done < <(find "$DSHSYSAPP" -type f | sort)
-fi
+while IFS=$'\t' read -r kind path mode size sha256 source; do
+	case "${kind:-}" in ''|\#*) continue ;; esac
+	case "$kind" in
+		dir)
+			dir_count=$((dir_count + 1))
+			continue
+			;;
+		file) ;;
+		*) die "bad manifest type: $kind $path" ;;
+	esac
+	file_count=$((file_count + 1))
+	[[ "$mode" =~ ^[01][0-7]{5}$ ]] || die "bad mode in manifest: $mode $path"
+	[[ "$size" =~ ^[0-9]+$ ]] || die "bad size in manifest: $size $path"
+	dest="$STAGE/root/$path"
+	mkdir -p "$(dirname "$dest")"
+	src=""
+	case "$source" in
+		out:*)
+			src="$OUT_STAGE_DIR/${source#out:}"
+			;;
+		repo:*)
+			src="$REPO_DIR/${source#repo:}"
+			;;
+		build:debug-init)
+			run_build debug-init bash "$REPO_DIR/tools/debug-init/build.sh" -o "$dest"
+			src=$dest
+			;;
+		build:dsh-joymouse)
+			run_build dsh-joymouse bash "$REPO_DIR/tools/build-dsh-joymouse.sh" -o "$dest"
+			src=$dest
+			;;
+		build:gl-probe|build:hwc-probe|build:wifi-stub)
+			tag=${source#build:}
+			case "$tag" in
+				gl-probe) cand="$OUT_STAGE_DIR/vendor/bin/hw/dsh-glprobe" ;;
+				hwc-probe) cand="$OUT_STAGE_DIR/vendor/bin/hw/dsh-hwcprobe" ;;
+				wifi-stub) cand="$OUT_STAGE_DIR/system/bin/dsh-wifi-stub" ;;
+			esac
+			if [ -f "$cand" ] && [ "$(stat -c%s "$cand")" = "$size" ] && \
+			   [ "$(sha256sum "$cand" | cut -d' ' -f1)" = "$sha256" ]; then
+				src=$cand
+			else
+				run_build "$tag" bash "$REPO_DIR/tools/build-$tag.sh" "$AOSP_TREE" "$STAGE/buildout"
+				src="$STAGE/buildout/vendor-overlay/bin/hw/$(basename "$path")"
+			fi
+			;;
+		*) die "unknown source in manifest: $source ($path)" ;;
+	esac
+	[ -f "$src" ] || die "input missing after resolution: $path <- $source ($src)"
+	if [ "$src" != "$dest" ]; then
+		cp -f "$src" "$dest"
+	fi
+	chmod "0${mode: -3}" "$dest"
+	got_size=$(stat -c%s "$dest")
+	[ "$got_size" = "$size" ] || die "size mismatch: $path expected $size got $got_size"
+	got_sha=$(sha256sum "$dest" | cut -d' ' -f1)
+	[ "$got_sha" = "$sha256" ] || die "sha256 mismatch: $path expected $sha256 got $got_sha"
+	ADD_ARGS+=(--add "$dest:$path:0${mode: -3}")
+done < "$MANIFEST"
 
-# NOTE: packing a file here does NOT put it on /vendor.  The first stage only
-# publishes the entries named in kVendorGraphicsFiles (see
-# patches/patch-vendor-graphics.py), and PublishTextFile covers the handful of
-# generated /vendor/etc/init/*.rc files.  A file that is merely packed stays in
-# the ramdisk and is unreachable once SwitchRoot happens -- sd53 learned that the
-# hard way with 97-seccomp-fix.rc.  To ship a new /vendor file, either add it to
-# that array or fold its logic into kFixPublicLibsSh.
+[ "$file_count" -gt 0 ] || die "manifest has no file rows"
+echo "manifest: $file_count files + $dir_count directories"
+echo
+echo "=== packing gzip newc cpio ==="
+python3 "$REPO_DIR/tools/make-initrd.py" --out "$OUT" --gzip --gzip-mtime "$GZIP_MTIME" "${ADD_ARGS[@]}"
 
 echo
-echo "=== packing into a newc cpio (gzip) ==="
-python3 "$REPO/tools/make-initrd.py" \
-	--out /tmp/initrd.img --gzip \
-	$(for e in "${ADD[@]}"; do printf ' --add %s' "$e"; done)
+echo "=== verify archive against manifest ==="
+python3 - "$OUT" "$MANIFEST" <<'PY'
+import gzip, hashlib, sys
+
+def parse(path):
+    data = gzip.open(path, 'rb').read()
+    pos = 0
+    rows = []
+    while True:
+        if data[pos:pos + 6] != b'070701':
+            raise SystemExit('bad magic at %d' % pos)
+        f = [int(data[pos + 6 + i * 8:pos + 14 + i * 8], 16) for i in range(13)]
+        mode, size, nsize = f[1], f[6], f[11]
+        name = data[pos + 110:pos + 110 + nsize - 1].decode()
+        body = (pos + 110 + nsize + 3) & ~3
+        if name == 'TRAILER!!!':
+            break
+        kind = 'dir' if (mode & 0o170000) == 0o040000 else ('file' if (mode & 0o170000) == 0o100000 else 'other')
+        rows.append((kind, name, '%06o' % mode, size,
+                     '-' if kind == 'dir' else hashlib.sha256(data[body:body + size]).hexdigest()))
+        pos = (body + size + 3) & ~3
+    return rows
+
+def load_manifest(path):
+    rows = []
+    for line in open(path, encoding='utf-8'):
+        if line.startswith('#') or not line.strip():
+            continue
+        kind, name, mode, size, sha, source = line.rstrip('\n').split('\t')
+        rows.append((kind, name, mode, int(size), sha))
+    return rows
+
+expected = load_manifest(sys.argv[2])
+actual = parse(sys.argv[1])
+if actual != expected:
+    for i in range(max(len(actual), len(expected))):
+        a = actual[i] if i < len(actual) else None
+        e = expected[i] if i < len(expected) else None
+        if a != e:
+            raise SystemExit('entry %d mismatch: actual=%r expected=%r' % (i, a, e))
+    raise SystemExit('entry count mismatch: actual=%d expected=%d' % (len(actual), len(expected)))
+print('OK: %d cpio entries = %d files + %d dirs; path, mode, size, sha256 all match manifest'
+      % (len(actual), sum(1 for r in actual if r[0] == 'file'), sum(1 for r in actual if r[0] == 'dir')))
+PY
+
+gzip -dc "$OUT" | cpio -tv > "$STAGE/cpio-tv.txt" 2> "$STAGE/cpio-tv.stderr"
+sha256sum "$OUT" > "$STAGE/initrd.sha256"
 
 echo
 echo "=== archive ==="
-ls -l /tmp/initrd.img
-sha256sum /tmp/initrd.img
-python3 - <<'PY'
-import gzip, sys
-blob = gzip.open('/tmp/initrd.img', 'rb').read()
-print('unpacked %d bytes, entries:' % len(blob))
-pos = 0
-while True:
-    if blob[pos:pos + 6] != b'070701':
-        sys.exit('bad magic at %d' % pos)
-    f = [int(blob[pos + 6 + i * 8: pos + 14 + i * 8], 16) for i in range(13)]
-    mode, size, nsize = f[1], f[6], f[11]
-    name = blob[pos + 110: pos + 110 + nsize - 1].decode()
-    if name == 'TRAILER!!!':
-        print('  TRAILER at %d' % pos)
-        break
-    print('  0%-7o %9d  /%s' % (mode, size, name))
-    pos = (((pos + 110 + nsize + 3) & ~3) + size + 3) & ~3
-if __import__('hashlib').sha256(blob).hexdigest() != __import__('hashlib').sha256(
-        __import__('subprocess').check_output(
-            ['bash', '-c', 'gunzip -c /tmp/initrd.img'])).hexdigest():
-    print('(gzip round trip differs only in framing; content compare skipped)')
-PY
+ls -l "$OUT"
+cat "$STAGE/initrd.sha256"
+echo "  cpio -tv: $STAGE/cpio-tv.txt"
 
-if [ ! -d "$CARD" ]; then
+if [ -n "$CARD" ]; then
+	[ -d "$CARD" ] || die "!! $CARD is not mounted -- archive left at $OUT"
+	[ -f "$CARD/extlinux/extlinux.conf" ] || die "!! $CARD has no extlinux/extlinux.conf -- archive left at $OUT"
 	echo
-	echo "!! $CARD is not mounted -- archive left at /tmp/initrd.img"
-	exit 1
+	echo "=== installing to $CARD/initrd.img ==="
+	cp -f "$OUT" "$CARD/initrd.img"
+	sync
+	ls -l "$CARD/initrd.img"
+	sha256sum "$CARD/initrd.img"
+	grep -n 'initrd' "$CARD/extlinux/extlinux.conf" || echo "!! no initrd line found"
 fi
-
-if [ ! -f "$CARD/extlinux/extlinux.conf" ]; then
-	echo
-	echo "!! $CARD has no extlinux/extlinux.conf."
-	if mountpoint -q "$CARD" 2>/dev/null; then
-		echo "   it is a mount, but not the boot partition -- is the card in the reader?"
-	else
-		echo "   it is not a mount point at all: WSL only auto-mounts the drives"
-		echo "   that existed when it started.  Mount the card and re-run, e.g."
-		echo "     mkdir -p $CARD && mount -t drvfs G: $CARD"
-	fi
-	echo "   archive left at /tmp/initrd.img"
-	exit 1
-fi
-
-echo
-echo "=== installing to $CARD/initrd.img ==="
-cp -f /tmp/initrd.img "$CARD/initrd.img"
-sync
-ls -l "$CARD/initrd.img"
-sha256sum "$CARD/initrd.img"
-
-echo
-echo "=== extlinux must point at it ==="
-grep -n 'initrd' "$CARD/extlinux/extlinux.conf" || echo "!! no initrd line found"

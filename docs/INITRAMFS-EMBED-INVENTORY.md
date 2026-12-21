@@ -1,5 +1,13 @@
 # /root/initramfs-embed 清点（v1.1-M2，2026-12-20）
 
+> **v1.1-M3 实测修正（2026-12-20）**：`gzip -dc release-b3-final/initrd.img | cpio -tv`
+> 实际只有 **35 条 = 26 文件 + 9 目录**（未压缩 newc 4,339,512 B，sha256 `0d9a5cce…`；
+> 文件 1,906,353 B，sha256 `19cc620d…`）。本文的「active 30」不是实际打包清单：其中
+> 25 个文件入了包（`fstab.rg34xxsp` 另派生 `first_stage_ramdisk/fstab.rg34xxsp` 1 条），
+> **未入包 5 个是 3 个 `avb/*.avbpubkey`、`cardfiles/dsh-glprobe2`、`cardfiles/dsh-joymouse`**；
+> 14 个 old backup 也未入包。`vendor-overlay/*` 与 `dshsysapp/*` 大多数确实在 cpio 里。
+> 实际白名单以 `tools/initramfs-manifest.tsv`（35 行）为准，见 `docs/V1.1-M3-CLEANBUILD-REPORT.md`。
+
 
 实际 `find /root/initramfs-embed -type f` = **44 files / 33,578,428 B**：**30 active（5,011,428 B）+ 14 old backup（28,567,000 B）**。
 此前 M1 说的 31 个是 `find -maxdepth 2` 的不完整口径，不成立；本轮按全量 44 清点。
@@ -76,3 +84,5 @@
 5. 14 个 `*.bak/*.gpubak/*.mesa20bak/*.mesa23bak` 只是旧备份：M3 应不打包，干净 staging 由 active30 白名单重建。
 6. 打包入口 `tools/make-initrd.py --gzip --out ...` 的 ADD 需按白名单逐条 include：manifest 可写成 `SHA256` 列表（现有 verify-artifacts 快照 `docs/archive/artifact-hashes-b3-snapshot.txt` 包含 active+部分旧路径，只能当历史）。
 7. 当前 `tools/install-initrd.sh` 仍假设整个 `/root/initramfs-embed` + 31/44 unmanifested：M3 要把 staging manifest 入 repo（建议 `tools/initramfs-manifest.tsv`：relpath,size,sha256,source）。
+
+> 2026-12-20 v1.1-M3：以上第 7 条已过期——`tools/install-initrd.sh` 已改为只从 OUT_STAGE_DIR / repo / helper build 装配，并强制校验 `tools/initramfs-manifest.tsv`。本文仅作 M2 时点记录保留。

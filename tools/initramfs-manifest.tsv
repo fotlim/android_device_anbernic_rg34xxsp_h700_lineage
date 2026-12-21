@@ -1,0 +1,41 @@
+# RG34XX-SP external initrd manifest (v1.1-M3)
+# Generated from the verified B3 reference cpio and enforced by tools/install-initrd.sh.
+# Columns are tab-separated: type path mode size sha256 source
+# mode is the full newc c_mode (S_IFREG|permissions or S_IFDIR|0755); uid=gid=0, nlink=1, mtime=0.
+# 35 entries = 26 files + 9 directories; in exact cpio order.
+# source: out:<path relative to OUT_STAGE_DIR> | repo:<path relative to repo root> | build:<helper> | auto:make-initrd.py
+file	init.android	100755	2089984	745361241d34b1060ec6880849ba67e8f645e11865917442770d0c3f1f32c031	out:ramdisk/init
+file	fstab.rg34xxsp	100644	1904	b268843efcb035b1eeae294f6001b60bcdbee406532c161edc41a635699d7901	repo:device/anbernic/rg34xxsp/fstab.rg34xxsp
+dir	first_stage_ramdisk	040755	0	-	auto:make-initrd.py
+file	first_stage_ramdisk/fstab.rg34xxsp	100644	1904	b268843efcb035b1eeae294f6001b60bcdbee406532c161edc41a635699d7901	repo:device/anbernic/rg34xxsp/fstab.rg34xxsp
+file	init	100755	695296	eb00d548e2ca897358b4795ada802f7d3ee240d249e6753c01b04c47d5c424af	build:debug-init
+dir	vendor-overlay	040755	0	-	auto:make-initrd.py
+dir	vendor-overlay/bin	040755	0	-	auto:make-initrd.py
+dir	vendor-overlay/bin/hw	040755	0	-	auto:make-initrd.py
+file	vendor-overlay/bin/hw/android.hardware.graphics.allocator@4.0-service.minigbm	100644	77648	8623e94ef17f64188a4a54ee75031ae0a55364c5d3515dbebae2263ccf8f4e45	out:vendor/bin/hw/android.hardware.graphics.allocator@4.0-service.minigbm
+file	vendor-overlay/bin/hw/android.hardware.graphics.composer@2.1-service	100644	76320	69af1dbc4cef156d5e5680a38704c0d3e9c5c2eab45f83566e1cc667926b3171	out:vendor/bin/hw/android.hardware.graphics.composer@2.1-service
+file	vendor-overlay/bin/hw/dsh-glprobe	100644	20448	5fca1567a36d7f41f97b6db330d89847a60526f5fac7f21ca4c6c1a4372e218c	build:gl-probe
+file	vendor-overlay/bin/hw/dsh-hwcprobe	100644	12312	4e25153ac7ba5f9e916ef2080b07ad2aecd8834ff0a714d399a7a17e08b1eedc	build:hwc-probe
+file	vendor-overlay/bin/hw/dsh-wifi-stub	100644	17136	104c514afa60e2d01b1301dfe957b00c22272c693d1d9e17176978c68d1fd082	build:wifi-stub
+dir	vendor-overlay/lib	040755	0	-	auto:make-initrd.py
+dir	vendor-overlay/lib/hw	040755	0	-	auto:make-initrd.py
+file	vendor-overlay/lib/hw/audio.primary.rg34xxsp.so	100644	24276	77dc9161e912d1e1b72540f591c0628ec50a4a7e02b6b65fe9199518dcb7ad10	out:vendor/lib/hw/audio.primary.rg34xxsp.so
+dir	vendor-overlay/lib64	040755	0	-	auto:make-initrd.py
+dir	vendor-overlay/lib64/hw	040755	0	-	auto:make-initrd.py
+file	vendor-overlay/lib64/hw/android.hardware.graphics.mapper@4.0-impl.minigbm.so	100644	199640	f8249c863adf45e6ce00587fefbac85f68adef6cce44ac0d5263ac1007159ba4	out:vendor/lib64/hw/android.hardware.graphics.mapper@4.0-impl.minigbm.so
+file	vendor-overlay/lib64/hw/android.hardware.health@2.0-impl-2.1.so	100644	78576	8d158fb7031a30343e14d2771020dac61a018ec0bb90e4f3f174f6ca9574f78f	out:vendor/lib64/hw/android.hardware.health@2.0-impl-2.1.so
+file	vendor-overlay/lib64/hw/android.hardware.memtrack@1.0-impl.so	100644	16504	6401adc5381e38bcf268620fd4ce816b1ae3dbdf3d603fc10a0787d9dee8f758	out:vendor/lib64/hw/android.hardware.memtrack@1.0-impl.so
+file	vendor-overlay/lib64/hw/audio.primary.rg34xxsp.so	100644	42288	44b2fc572af16d69998f5bed7e4acd4599fa6b027e79ec098dbcaa0b1d4ff0ec	out:vendor/lib64/hw/audio.primary.rg34xxsp.so
+file	vendor-overlay/lib64/hw/gralloc.minigbm.so	100644	80656	f6775fa794184d3189b8245c7e8a56fa1b03e642007c0f5bdcbe913dc1c3babd	out:vendor/lib64/hw/gralloc.minigbm.so
+file	vendor-overlay/lib64/hw/hwcomposer.drm_minigbm.so	100644	192288	5ca27f895ed414ea3012ebccb2ccd585e2788ff0bed020faad9ea61fced18fcf	out:vendor/lib64/hw/hwcomposer.drm_minigbm.so
+file	vendor-overlay/lib64/hw/memtrack.default.so	100644	11328	064985204ddead814092844c3fb3dc5d60d4d835f451d8a225d465c63d3c6354	out:vendor/lib64/hw/memtrack.default.so
+dir	dshsysapp	040755	0	-	auto:make-initrd.py
+file	dshsysapp/DshFallbackHome.apk	100644	20894	6ee6e1f653970a06f03d4043b8d407e2f643ec794529b7fdc4098204b21c09b9	out:system/app/DshFallbackHome/DshFallbackHome.apk
+file	dshsysapp/DshJoyConfig.apk	100644	20894	1a9cc2003d66b3eadaf652437f9d5c9d60b4a241b6de9f12529230b62de9b213	out:system/app/DshJoyConfig/DshJoyConfig.apk
+file	dshsysapp/Vendor_484b_Product_14df.kl	100644	2102	163fae97be40e4729d6536d8f8b8d235f23bede25402a677b92311afbbfb04eb	repo:device/anbernic/rg34xxsp/keylayout/Vendor_484b_Product_14df.kl
+file	dshsysapp/android.software.app_widgets.xml	100644	82	198c94a828393adb1817d30d49fe9444dd190716bd653b0c833661ac9e8596c8	repo:device/anbernic/rg34xxsp/prebuilt/restored/android.software.app_widgets.xml
+file	dshsysapp/drmserver	100644	51748	aa0ee504e6b63e7f71c234864f98e2e7a4e4882dc97274246881c766327b42ad	repo:device/anbernic/rg34xxsp/prebuilt/restored/drmserver
+file	dshsysapp/dsh-joymouse	100644	555056	263aecfa1784e979630d52220703a8f13ec010a342b865a134a0f1fe2f78e631	build:dsh-joymouse
+file	dshsysapp/libwebviewchromium_plat_support.so	100644	16728	d92d73875099c1a380298e524d62cc02eea16cb76aca49c9cccf077488c9f222	out:system/lib64/libwebviewchromium_plat_support.so
+file	dshsysapp/tinymix	100644	16352	5e12c568ab517dc989303a7598f1ba9428295f6b38690cc0d0d3682df98cc0db	out:system/bin/tinymix
+file	dshsysapp/tinyplay	100644	11920	567f6bac84c6e536c1cf07309cf867e87126992857573a6b5498637e3f74109e	out:system/bin/tinyplay

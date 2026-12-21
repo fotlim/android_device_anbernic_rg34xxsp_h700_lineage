@@ -20,7 +20,7 @@ SRC="$A/hardware/libhardware/dsh-wifi-stub"
 # a vendor variant writes the VNDR Parcel header and the framework servicemanage
 # rejects it), so the build product lives under system/bin even though the
 # binary is installed into /vendor/bin/hw by the ramdisk overlay.
-PROD="$A/out/target/product/rg34xxsp/system/bin/dsh-wifi-stub"
+PROD="$OUT_STAGE_DIR/system/bin/dsh-wifi-stub"
 DST="$EMBED/vendor-overlay/bin/hw/dsh-wifi-stub"
 
 echo "=== stage the stub sources into the tree ==="

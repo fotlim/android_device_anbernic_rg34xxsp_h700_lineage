@@ -11,6 +11,10 @@
 #
 # The kernel is prebuilt (see kernel/README.md) and lives at
 # device/anbernic/rg34xxsp/kernel/Image before the Android build starts.
+#
+# v1.1-M3: this is the whole supported third-party flow from docs/BUILD.md:
+# repo init -> .repo/local_manifests/rg34xxsp.xml -> repo sync -> device tree
+# sync -> AOSP patches -> lunch -> m -> source-only install-initrd.sh.
 
 set -euo pipefail
 
@@ -19,6 +23,7 @@ TREE="${TREE:-$HOME/android/lineage}"
 JOBS="${JOBS:-$(nproc)}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 DEVICE_REL="device/anbernic/rg34xxsp"
+export AOSP_TREE="$TREE"
 
 if [ ! -d "$TREE/.repo" ] && [ "${SKIP_SYNC:-0}" != "1" ]; then
     echo "==> repo init/sync $BRANCH into $TREE"
@@ -34,10 +39,12 @@ fi
 echo "==> syncing device tree"
 # v1.1-M2: LineageOS 18.1 product discovery does not follow a repo linkfile
 # symlink for this device tree (lunch reports "Device rg34xxsp not found").
-# Replace the linkfile with a real directory and rsync the monorepo copy.
-if [ -L "$TREE/$DEVICE_REL" ]; then rm -f "$TREE/$DEVICE_REL"; fi
-mkdir -p "$TREE/$DEVICE_REL"
-rsync -a --delete --exclude '.git' "$HERE/device/anbernic/rg34xxsp/" "$TREE/$DEVICE_REL/"
+# v1.1-M3: local_manifests no longer has a linkfile; sync-device-tree.sh makes
+# the real directory from this checkout.
+"$HERE/tools/sync-device-tree.sh" "$TREE"
+
+echo "==> applying AOSP patches"
+"$TREE/$DEVICE_REL/patches/apply-aosp-patches.sh" apply "$TREE"
 
 echo "==> checking prebuilt kernel"
 if [ ! -f "$TREE/device/anbernic/rg34xxsp/kernel/Image" ]; then
@@ -48,22 +55,30 @@ fi
 
 cd "$TREE"
 source build/envsetup.sh
-breakfast lineage_rg34xxsp-userdebug
+lunch lineage_rg34xxsp-userdebug
 
+# v1.1-M3: tinymix/tinyplay are not pulled in by systemimage (they are not in
+# PRODUCT_PACKAGES) but install-initrd.sh needs OUT_STAGE_DIR/system/bin/.
+# Without them a clean build misses both files (see V1.1-M3-CLEANBUILD-REPORT §3.2).
 LOG="$HOME/build-rg34xxsp-$(date +%Y%m%d-%H%M).log"
-echo "==> mka bacon -j$JOBS   (log: $LOG)"
-mka bacon -j"$JOBS" 2>&1 | tee "$LOG"
+echo "==> m -j$JOBS systemimage productimage systemextimage vendorimage superimage check-vintf-all sepolicy_tests tinymix tinyplay   (log: $LOG)"
+m -j"$JOBS" systemimage productimage systemextimage vendorimage superimage check-vintf-all sepolicy_tests tinymix tinyplay 2>&1 | tee "$LOG"
 
-OUT="$TREE/out/target/product/rg34xxsp"
-echo "==> artifacts in $OUT"
-ls -lh "$OUT" | grep -E 'super\.img|boot\.img|recovery\.img|.*\.zip' || true
+OUT_STAGE_DIR="${OUT_STAGE_DIR:-${OUT_DIR:-$TREE/out}/target/product/rg34xxsp}"
+export OUT_STAGE_DIR
+
+echo "==> packing initrd.img from the build output and tracked sources"
+"$HERE/tools/install-initrd.sh" --out "$OUT_STAGE_DIR/initrd.img"
+
+echo "==> artifacts in $OUT_STAGE_DIR"
+ls -lh "$OUT_STAGE_DIR" | grep -E 'super\.img|initrd\.img|boot\.img|recovery\.img|.*\.zip' || true
 
 cat <<'EOF'
 
 Next:
   sudo ./tools/mk-sdcard.sh /dev/sdX --force \
        --uboot H700_DDR4_u-boot-sunxi-with-spl.bin \
-       --image-dir out/target/product/rg34xxsp \
+       --image-dir "$OUT_STAGE_DIR" \
        --dtb ../kernel/arch/arm64/boot/dts/allwinner/sun50i-h700-anbernic-rg34xx-sp.dtb
 
 U-Boot binaries: ROCKNIX / Anbernic stock images ship

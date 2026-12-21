@@ -7,6 +7,7 @@
 > **毕业报告： [`docs/B3-GRADUATION-REPORT.md`](docs/B3-GRADUATION-REPORT.md)**（v1.0 日用实机毕业；v1.1 第三方 clean-build 待办见报告 §2）
 > **v1.1-M1 报告： [`docs/V1.1-M1-REPORT.md`](docs/V1.1-M1-REPORT.md)**（公开仓库脱敏、路径参数化、外部依赖锁定与 M2 预审）
 > **v1.1-M2 报告： [`docs/V1.1-M2-REPORT.md`](docs/V1.1-M2-REPORT.md)**（SELinux contexts/services dexpreopt 正规化、增量验真、initramfs 清点）
+> **v1.1-M3 阶段1 报告： [`docs/V1.1-M3-CLEANBUILD-REPORT.md`](docs/V1.1-M3-CLEANBUILD-REPORT.md)**（initramfs 脱耦、零缓存 clean build：构建成功但非逐字节复现，见 §3.2/§4）
 
 ## 当前状态：B3 / sd198 最终版（2026-12-20）
 
@@ -26,6 +27,7 @@
 > 想少走弯路：先按 `docs/BUILD.md` 走到能开机，再谈交互与外设。
 >
 > **复现边界（2026-12-20）**：v1.0 是日用实机毕业版本，**不是**已通过第三方 clean-build 的版本。v1.1-M1 已做脱敏/参数化/外部 pin；v1.1-M2 已正规化 SELinux contexts 与 services dexpreopt、销号 prop.default、补 local_manifests/linkfile 标准步骤、清点 initramfs；仍未做完整 clean build 复验，详见 `docs/V1.1-M2-REPORT.md`。
+> **v1.1-M3 阶段1 实况（2026-12-21）**：零缓存 clean build 已成功（exit 0、COMPATIBLE），但 clean 重编与 9afc86b 旧 out **非逐字节一致**（606/3123 文件 hash 异，initrd 13/35 条不同）；沿用 reference manifest 的 install-initrd 不能直接校验 clean out，详见 `docs/V1.1-M3-CLEANBUILD-REPORT.md` §3.2/§4。
 
 ## 目录结构
 

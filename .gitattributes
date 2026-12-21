@@ -6,3 +6,8 @@
 *.jpg binary
 *.dtb binary
 *.img binary
+
+# This runtime permission file is packed byte-for-byte into the external
+# initrd.  The verified B3 reference ends its last line with CRLF; keep it
+# verbatim instead of letting the global eol=lf rule normalise it to 81 B.
+device/anbernic/rg34xxsp/prebuilt/restored/android.software.app_widgets.xml -text

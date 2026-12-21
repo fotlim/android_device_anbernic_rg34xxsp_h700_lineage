@@ -28,7 +28,7 @@ A=${1:-$AOSP_TREE}
 REPO=${REPO:-$REPO_DIR}
 EMBED=${2:-$INITRAMFS_DIR}
 SRC="$A/hardware/libhardware/dsh-hwcprobe"
-PROD="$A/out/target/product/rg34xxsp/vendor/bin/hw"
+PROD="$OUT_STAGE_DIR/vendor/bin/hw"
 OUT_EMBED="$EMBED/vendor-overlay/bin/hw"
 
 echo "=== stage the probe sources into the tree ==="

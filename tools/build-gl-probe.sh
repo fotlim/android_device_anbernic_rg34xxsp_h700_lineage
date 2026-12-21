@@ -21,8 +21,8 @@ A=${1:-$AOSP_TREE}
 REPO=${REPO:-$REPO_DIR}
 EMBED=${2:-$INITRAMFS_DIR}
 SRC="$A/hardware/libhardware/dsh-glprobe"
-PROD_V="$A/out/target/product/rg34xxsp/vendor/bin/hw"
-PROD_S="$A/out/target/product/rg34xxsp/system/bin"
+PROD_V="$OUT_STAGE_DIR/vendor/bin/hw"
+PROD_S="$OUT_STAGE_DIR/system/bin"
 OUT_EMBED="$EMBED/vendor-overlay/bin/hw"
 OUT_CARD="$EMBED/cardfiles"
 

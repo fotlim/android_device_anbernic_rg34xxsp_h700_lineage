@@ -19,36 +19,61 @@ curl https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo && chmo
 注意：WSL 的 ext4.vhdx 必须落在真实空闲空间够的盘上（本机是 `F:\wsl\Ubuntu-22.04`，F: 有 347 GB），
 **不要**把 Android 源码放在 `/mnt/f` 这种 9p 挂载点上——单文件 IO 会慢 5–10 倍。
 
-## 1. 拉源码
+## 1. 拉源码并装好设备树 / 补丁（v1.1-M3 标准流程）
+
+设本仓库 clone 在 `~/anbernic-rg34xxsp`（任意路径均可）。第三方从零复现的完整顺序就这 8 步，
+和 `tools/build.sh` 的执行顺序一致（build.sh 会代办 1–7 并在第 8 步调用 install-initrd.sh）：
 
 ```sh
+# 1 repo init
 mkdir -p ~/android/lineage && cd ~/android/lineage
 repo init -u https://github.com/LineageOS/android.git -b lineage-18.1 --git-lfs
+
+# 2 local_manifests
+mkdir -p .repo/local_manifests
+cp ~/anbernic-rg34xxsp/local_manifests/rg34xxsp.xml .repo/local_manifests/rg34xxsp.xml
+
+# 3 repo sync
 repo sync -c -j8 --force-sync --no-clone-bundle --no-tags
+
+# 4 sync-device-tree.sh（从本仓库复制成 real directory）
+AOSP_TREE=$PWD ~/anbernic-rg34xxsp/tools/sync-device-tree.sh
+
+# 5 apply-aosp-patches.sh（已打会打印 already；--check 只验证）
+AOSP_TREE=$PWD ~/anbernic-rg34xxsp/device/anbernic/rg34xxsp/patches/apply-aosp-patches.sh apply "$PWD"
+
+# 6 lunch
+source build/envsetup.sh
+lunch lineage_rg34xxsp-userdebug
+
+# 7 m（tinymix/tinyplay 不在 PRODUCT_PACKAGES，要显式点 target，否则 clean build 缺这两件）
+m -j8 systemimage productimage systemextimage vendorimage superimage check-vintf-all sepolicy_tests tinymix tinyplay
+
+# 8 install-initrd.sh（从 out/ + device/ + tools/debug-init 三处现装，不读外部目录）
+OUT_STAGE_DIR=$PWD/out/target/product/rg34xxsp \
+  ~/anbernic-rg34xxsp/tools/install-initrd.sh \
+  --out $PWD/out/target/product/rg34xxsp/initrd.img
 ```
 
-把本仓库放到设备树位置（软链或复制都行）：
+`local_manifests/rg34xxsp.xml` 只把整套 monorepo 检出到 `external/anbernic-rg34xxsp-repo`；
+**不再有 `<linkfile>`**。v1.1-M2 已实测：LineageOS 18.1 的 product discovery 不跟设备树 symlink
+（`lunch lineage_rg34xxsp-userdebug` 会报 `Device rg34xxsp not found ... Don't have a product spec`，
+`TARGET_PRODUCT` 回落 `aosp_arm`）。所以第 4 步必须走 `tools/sync-device-tree.sh`，把
+`device/anbernic/rg34xxsp` 落成真目录；repo sync 之后该目录本来不存在，不要手工建 symlink。
+（若只用到 repo 检出那份，可用 `$PWD/external/anbernic-rg34xxsp-repo/tools/sync-device-tree.sh`，等价。）
 
-```sh
-rsync -a --exclude .git  <本仓库>/device/anbernic/rg34xxsp/  \
-      ~/android/lineage/device/anbernic/rg34xxsp/
-```
+第 5 步在刚 sync 完的树上走 `apply`；全量验证用
+`apply-aosp-patches.sh --check $PWD`，应打出
+`apply-aosp-patches --check: 16 patches in 10 repos, 0 failures (expected 16)`（exit 0）。
+第 8 步会把 `initrd.img` 打到 `OUT_STAGE_DIR/initrd.img`；`--stage <空目录>` 可保留装配现场和
+`cpio -tv.txt`。入口/白名单是 `tools/initramfs-manifest.tsv`（35 个 cpio 条目 = 26 文件 + 9 目录）。
+单独用自定义独立输出目录时，先 `export OUT_DIR=/your/out`，`OUT_STAGE_DIR` 会跟着派生。
 
-### v1.1 local_manifests：monorepo 用 linkfile，实测 Lineage 18.1 不认 symlink 设备树
-
-`local_manifests/rg34xxsp.xml` 把整套 monorepo 检出到独立目录
-`external/anbernic-rg34xxsp-repo`，再声明
-`<linkfile src="device/anbernic/rg34xxsp" dest="device/anbernic/rg34xxsp"/>`。
-**实测（LineageOS 18.1）这条 linkfile 产生的 symlink 过不了 product discovery**：
-`source build/envsetup.sh` 能 source 到 `device/anbernic/rg34xxsp/vendorsetup.sh`，但
-`lunch lineage_rg34xxsp-userdebug` 报 `Device rg34xxsp not found ... Don't have a product spec`，
-`get_build_var TARGET_PRODUCT` 回落 `aosp_arm`。所以不要用 symlink 当设备树。
-
-标准同步步骤（`tools/build.sh` 已自动执行）：`repo sync` 后先
-`test -L ~/android/lineage/device/anbernic/rg34xxsp && rm -f ~/android/lineage/device/anbernic/rg34xxsp`
-删掉 linkfile 的 symlink，再
-`rsync -a --delete --exclude .git ~/android/lineage/external/anbernic-rg34xxsp-repo/device/anbernic/rg34xxsp/ ~/android/lineage/device/anbernic/rg34xxsp/`
-落成 real directory，然后才能 `breakfast/lunch lineage_rg34xxsp-userdebug`。
+> ⚠️ v1.1-M3 阶段1 实测（2026-12-21）：全新 `OUT_DIR` 的零缓存 clean build 能成功（exit 0、COMPATIBLE），
+> 但它不是 9afc86b 旧 out 的逐字节复现（build date/fingerprint/build-id 不同，606/3123 文件 hash 异；
+> 35 条 initrd 条目 13 条 sha 变）。`tools/initramfs-manifest.tsv` 的 sha 是 reference（旧 out）的，
+> 直接拿 clean out 跑第 8 步会在 `init.android` 报 size mismatch。详见
+> `docs/V1.1-M3-CLEANBUILD-REPORT.md` §3.2/§4（待拍板，不是 clean-build 通过）。
 
 ### 施工笔记：代理是把 `repo sync` 卡死的元凶
 

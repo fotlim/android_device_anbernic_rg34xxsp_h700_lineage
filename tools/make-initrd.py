@@ -159,6 +159,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--gzip", action="store_true", help="gzip the archive")
+    ap.add_argument("--gzip-mtime", type=int, default=None,
+                    help="fixed gzip header mtime; use 1797596721 for the B3/M3 reference archive")
     ap.add_argument("--add", action="append", default=[], metavar="LOCAL:ARCHIVE[:MODE]")
     args = ap.parse_args()
 
@@ -170,7 +172,10 @@ def main():
     count, end = verify(blob)
     print(f"entries={count} archive={len(blob)} bytes (re-read end={end})")
 
-    payload = gzip.compress(blob, 9) if args.gzip else blob
+    if args.gzip:
+        payload = gzip.compress(blob, 9, mtime=args.gzip_mtime)
+    else:
+        payload = blob
     with open(args.out, "wb") as f:
         f.write(payload)
     for path, data, mode in entries:
