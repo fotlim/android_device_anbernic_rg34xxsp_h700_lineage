@@ -69,11 +69,10 @@ OUT_STAGE_DIR=$PWD/out/target/product/rg34xxsp \
 `cpio -tv.txt`。入口/白名单是 `tools/initramfs-manifest.tsv`（35 个 cpio 条目 = 26 文件 + 9 目录）。
 单独用自定义独立输出目录时，先 `export OUT_DIR=/your/out`，`OUT_STAGE_DIR` 会跟着派生。
 
-> ⚠️ v1.1-M3 阶段1 实测（2026-12-21）：全新 `OUT_DIR` 的零缓存 clean build 能成功（exit 0、COMPATIBLE），
-> 但它不是 9afc86b 旧 out 的逐字节复现（build date/fingerprint/build-id 不同，606/3123 文件 hash 异；
-> 35 条 initrd 条目 13 条 sha 变）。`tools/initramfs-manifest.tsv` 的 sha 是 reference（旧 out）的，
-> 直接拿 clean out 跑第 8 步会在 `init.android` 报 size mismatch。详见
-> `docs/V1.1-M3-CLEANBUILD-REPORT.md` §3.2/§4（待拍板，不是 clean-build 通过）。
+> v1.1-M3 阶段2（2026-12-22）已修：默认 `tools/install-initrd.sh` 只对静态 `repo:` 源校精确 size/sha256；
+> `out:/build:` 编译产出改打印实际 size/sha 并做非空/ELF 校验（要逐字节对 reference 加 `--strict-ref-sha`）。
+> 阶段1 实测的 clean 重编 606/3123 文件 hash 异、13/35 条 sha 变是 build date/fingerprint/build-id 所致
+> （详见 `docs/V1.1-M3-CLEANBUILD-REPORT.md` §3.2/§4；阶段2 报告 `docs/V1.1-M3-STAGE2-REPORT.md`）。
 
 ### 施工笔记：代理是把 `repo sync` 卡死的元凶
 

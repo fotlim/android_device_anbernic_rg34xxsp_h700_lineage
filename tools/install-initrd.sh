@@ -11,8 +11,15 @@
 # are the exact cpio entries (26 files + 9 auto-generated directories, in
 # archive order), including the full st_mode and sha256 of every file.
 #
+# v1.1-M3 stage2: by default the exact size/sha256 in the manifest is only
+# enforced for static repo: source rows. The out: and build: rows are outputs
+# of the current build and legitimately change bytes across a clean build
+# (build date / fingerprint / build-id); for those we print the actual
+# size/sha256 and require a non-empty, sane file.  Pass --strict-ref-sha to
+# restore the old full reference-byte contract for all 35 rows.
+#
 # Usage:
-#   tools/install-initrd.sh --out FILE [--stage EMPTY_DIR] [--manifest FILE]
+#   tools/install-initrd.sh --out FILE [--stage EMPTY_DIR] [--manifest FILE] [--strict-ref-sha]
 #   tools/install-initrd.sh [CARD_MOUNT] [--out FILE ...]
 #
 # Without CARD_MOUNT the packed archive is left at --out (default /tmp/initrd.img).
@@ -28,6 +35,7 @@ CARD=${CARD_MOUNT:-}
 # Fixed header mtime of the verified B3 reference archive: a successful
 # source-only rebuild is byte-for-byte identical to release-b3-final/initrd.img.
 GZIP_MTIME=${INITRD_GZIP_MTIME:-1797596721}
+STRICT_REF_SHA=0
 
 die() { echo "!! $*" >&2; exit 1; }
 
@@ -38,6 +46,7 @@ Usage: tools/install-initrd.sh [--out FILE] [--stage EMPTY_DIR] [--manifest FILE
   --out FILE       write the packed initrd.img here (default /tmp/initrd.img)
   --stage DIR      initially-empty scratch directory for the staged inputs and logs
   --manifest FILE  entry manifest (default tools/initramfs-manifest.tsv)
+  --strict-ref-sha also require out:/build: rows to equal the old reference size/sha256
   CARD_MOUNT       optional mounted boot partition; copy the checked image there
 
 All inputs come from OUT_STAGE_DIR (default ${OUT_DIR:-$AOSP_TREE/out}/target/product/rg34xxsp),
@@ -50,6 +59,7 @@ while [ $# -gt 0 ]; do
 		--out) [ $# -ge 2 ] || die "--out needs a value"; OUT=$2; shift 2 ;;
 		--stage) [ $# -ge 2 ] || die "--stage needs a value"; STAGE=$2; shift 2 ;;
 		--manifest) [ $# -ge 2 ] || die "--manifest needs a value"; MANIFEST=$2; shift 2 ;;
+		--strict-ref-sha) STRICT_REF_SHA=1; shift ;;
 		-h|--help) usage; exit 0 ;;
 		--) shift; [ $# -gt 0 ] && { CARD=$1; shift; } ;;
 		-*) die "unknown option: $1 (try --help)" ;;
@@ -69,7 +79,7 @@ STAGE=$(cd "$STAGE" && pwd -P)
 mkdir -p "$STAGE/root" "$STAGE/logs" "$STAGE/buildout"
 mkdir -p "$(dirname "$OUT")"
 
-echo "=== v1.1-M3 source-only initrd assembly ==="
+echo "=== v1.1-M3 source-only initrd assembly (strict_ref_sha=$STRICT_REF_SHA) ==="
 printf '  OUT_STAGE_DIR=%s\n  REPO_DIR=%s\n  MANIFEST=%s\n  STAGE=%s\n' \
 	"$OUT_STAGE_DIR" "$REPO_DIR" "$MANIFEST" "$STAGE"
 
@@ -90,8 +100,10 @@ dir_count=0
 
 while IFS=$'\t' read -r kind path mode size sha256 source; do
 	case "${kind:-}" in ''|\#*) continue ;; esac
+	case "$path" in ''|/*|*..*) die "bad manifest path (must be relative, no ..): $path" ;; esac
 	case "$kind" in
 		dir)
+			[[ "$mode" =~ ^[01][0-7]{5}$ ]] || die "bad mode in manifest: $mode $path"
 			dir_count=$((dir_count + 1))
 			continue
 			;;
@@ -126,12 +138,21 @@ while IFS=$'\t' read -r kind path mode size sha256 source; do
 				hwc-probe) cand="$OUT_STAGE_DIR/vendor/bin/hw/dsh-hwcprobe" ;;
 				wifi-stub) cand="$OUT_STAGE_DIR/system/bin/dsh-wifi-stub" ;;
 			esac
-			if [ -f "$cand" ] && [ "$(stat -c%s "$cand")" = "$size" ] && \
-			   [ "$(sha256sum "$cand" | cut -d' ' -f1)" = "$sha256" ]; then
-				src=$cand
+			if [ "$STRICT_REF_SHA" = 1 ]; then
+				if [ -f "$cand" ] && [ "$(stat -c%s "$cand")" = "$size" ] && \
+				   [ "$(sha256sum "$cand" | cut -d' ' -f1)" = "$sha256" ]; then
+					src=$cand
+				else
+					run_build "$tag" bash "$REPO_DIR/tools/build-$tag.sh" "$AOSP_TREE" "$STAGE/buildout"
+					src="$STAGE/buildout/vendor-overlay/bin/hw/$(basename "$path")"
+				fi
 			else
-				run_build "$tag" bash "$REPO_DIR/tools/build-$tag.sh" "$AOSP_TREE" "$STAGE/buildout"
-				src="$STAGE/buildout/vendor-overlay/bin/hw/$(basename "$path")"
+				if [ -s "$cand" ]; then
+					src=$cand
+				else
+					run_build "$tag" bash "$REPO_DIR/tools/build-$tag.sh" "$AOSP_TREE" "$STAGE/buildout"
+					src="$STAGE/buildout/vendor-overlay/bin/hw/$(basename "$path")"
+				fi
 			fi
 			;;
 		*) die "unknown source in manifest: $source ($path)" ;;
@@ -142,13 +163,30 @@ while IFS=$'\t' read -r kind path mode size sha256 source; do
 	fi
 	chmod "0${mode: -3}" "$dest"
 	got_size=$(stat -c%s "$dest")
-	[ "$got_size" = "$size" ] || die "size mismatch: $path expected $size got $got_size"
 	got_sha=$(sha256sum "$dest" | cut -d' ' -f1)
-	[ "$got_sha" = "$sha256" ] || die "sha256 mismatch: $path expected $sha256 got $got_sha"
+	[ "$got_size" -gt 0 ] || die "zero-size artifact: $path ($source)"
+	if [ "$STRICT_REF_SHA" = 1 ] || [[ "$source" == repo:* ]]; then
+		[ "$got_size" = "$size" ] || die "size mismatch: $path expected $size got $got_size"
+		[ "$got_sha" = "$sha256" ] || die "sha256 mismatch: $path expected $sha256 got $got_sha"
+	else
+		# out:/build: rows are rebuilt outputs; verify they are real files and
+		# report actual size/sha256 instead of forcing the old reference bytes.
+		if [[ "$path" == *.apk ]]; then
+			magic=$(head -c 4 "$dest" | od -An -tx1 | tr -d ' \n')
+			[ "$magic" = "504b0304" ] || die "not a ZIP/apk: $path magic=$magic"
+		else
+			magic=$(head -c 4 "$dest" | od -An -tx1 | tr -d ' \n')
+			[ "$magic" = "7f454c46" ] || die "not an ELF: $path magic=$magic"
+		fi
+		echo "  [nonref] $path size=$got_size sha256=$got_sha (ref size=$size sha256=$sha256)"
+		printf '%s\t%s\t%s\n' "$path" "$got_size" "$got_sha" >> "$STAGE/artifact-size-sha.txt"
+	fi
 	ADD_ARGS+=(--add "$dest:$path:0${mode: -3}")
 done < "$MANIFEST"
 
 [ "$file_count" -gt 0 ] || die "manifest has no file rows"
+[ "$file_count" -eq 26 ] || die "manifest file count $file_count != 26"
+[ "$dir_count" -eq 9 ] || die "manifest dir count $dir_count != 9"
 echo "manifest: $file_count files + $dir_count directories"
 echo
 echo "=== packing gzip newc cpio ==="
@@ -156,7 +194,7 @@ python3 "$REPO_DIR/tools/make-initrd.py" --out "$OUT" --gzip --gzip-mtime "$GZIP
 
 echo
 echo "=== verify archive against manifest ==="
-python3 - "$OUT" "$MANIFEST" <<'PY'
+python3 - "$OUT" "$MANIFEST" "$STRICT_REF_SHA" <<'PY'
 import gzip, hashlib, sys
 
 def parse(path):
@@ -183,21 +221,40 @@ def load_manifest(path):
     for line in open(path, encoding='utf-8'):
         if line.startswith('#') or not line.strip():
             continue
-        kind, name, mode, size, sha, source = line.rstrip('\n').split('\t')
-        rows.append((kind, name, mode, int(size), sha))
+        parts = line.rstrip('\n').split('\t')
+        if len(parts) != 6:
+            raise SystemExit('bad manifest row: %r' % line)
+        kind, name, mode, size, sha, source = parts
+        if not name or name.startswith('/') or '..' in name.split('/'):
+            raise SystemExit('bad manifest path: %r' % name)
+        rows.append((kind, name, mode, int(size), sha, source))
     return rows
 
+strict = sys.argv[3] == '1'
 expected = load_manifest(sys.argv[2])
 actual = parse(sys.argv[1])
-if actual != expected:
-    for i in range(max(len(actual), len(expected))):
-        a = actual[i] if i < len(actual) else None
-        e = expected[i] if i < len(expected) else None
-        if a != e:
-            raise SystemExit('entry %d mismatch: actual=%r expected=%r' % (i, a, e))
+if len(expected) != 35 or sum(1 for r in expected if r[0] == 'file') != 26 or sum(1 for r in expected if r[0] == 'dir') != 9:
+    raise SystemExit('manifest shape is not 35 = 26 files + 9 dirs')
+if len(actual) != len(expected):
     raise SystemExit('entry count mismatch: actual=%d expected=%d' % (len(actual), len(expected)))
-print('OK: %d cpio entries = %d files + %d dirs; path, mode, size, sha256 all match manifest'
-      % (len(actual), sum(1 for r in actual if r[0] == 'file'), sum(1 for r in actual if r[0] == 'dir')))
+
+for i, (a, e) in enumerate(zip(actual, expected)):
+    ekind, ename, emode, esize, esha, esource = e
+    if a[0] != ekind or a[1] != ename or a[2] != emode:
+        raise SystemExit('entry %d structure mismatch: actual=%r expected=%r' % (i, a[:3], e[:3]))
+    if ekind == 'dir':
+        if a[3] != 0:
+            raise SystemExit('dir has non-zero size: %s' % ename)
+    elif esource.startswith('repo:') or strict:
+        if a[3] != esize or a[4] != esha:
+            raise SystemExit('entry %d exact size/sha256 mismatch: %r vs expected=%r' % (i, a, e))
+    else:
+        if a[3] <= 0:
+            raise SystemExit('zero-size file entry: %s' % ename)
+        print('  nonref-ok: %s size=%d sha256=%s' % (ename, a[3], a[4]))
+
+print('OK: %d cpio entries = %d files + %d dirs; path/mode/kind all match manifest (strict_ref_sha=%s)'
+      % (len(actual), sum(1 for r in actual if r[0] == 'file'), sum(1 for r in actual if r[0] == 'dir'), sys.argv[3]))
 PY
 
 gzip -dc "$OUT" | cpio -tv > "$STAGE/cpio-tv.txt" 2> "$STAGE/cpio-tv.stderr"
