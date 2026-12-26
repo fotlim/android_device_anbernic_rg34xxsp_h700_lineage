@@ -9,6 +9,7 @@
 > **v1.1-M2 报告： [`docs/V1.1-M2-REPORT.md`](docs/V1.1-M2-REPORT.md)**（SELinux contexts/services dexpreopt 正规化、增量验真、initramfs 清点）
 > **v1.1-M3 阶段1 报告： [`docs/V1.1-M3-CLEANBUILD-REPORT.md`](docs/V1.1-M3-CLEANBUILD-REPORT.md)**（initramfs 脱耦、零缓存 clean build：构建成功但非逐字节复现，见 §3.2/§4）
 > **v1.1-M3 阶段2 报告： [`docs/V1.1-M3-STAGE2-REPORT.md`](docs/V1.1-M3-STAGE2-REPORT.md)**（sd199 封死 WifiService 抢连、install-initrd clean 默认校验、Clean 全包双刷）
+> **⭐ 项目交接文档（先读这个）： [HANDOVER.md](HANDOVER.md)**（环境重建、完整构建 8 步、开发史、踩坑清单、未完成项）
 
 ## 当前状态：B3 / sd198 最终版（2026-12-20）
 
